@@ -33,7 +33,7 @@ async function move63(env){
  const nonce=crypto.randomUUID()+crypto.randomUUID(),table=cfTables[state.idx]
  const claim=await db.prepare("UPDATE cf_move SET nonce=?,expiry=? WHERE id=1 AND phase=? AND idx=? AND cursor=? AND expiry<?").bind(nonce,Date.now()+90000,state.phase,state.idx,state.cursor,Date.now()).run()
  if(!claim.meta.changes)return
- const response=await fetch(source63+'/migration/read',{method:'POST',redirect:'error',headers:{'content-type':'application/json'},body:JSON.stringify({nonce,table,after:state.cursor,phase:state.phase})})
+ const response=await fetch(source63+'/migration/read',{method:'POST',redirect:'manual',headers:{'content-type':'application/json'},body:JSON.stringify({nonce,table,after:state.cursor,phase:state.phase})})
  if(!response.ok){
   await db.prepare("UPDATE cf_move SET expiry=0,nonce='' WHERE id=1 AND nonce=?").bind(nonce).run()
   throw Error('Source unavailable '+response.status)

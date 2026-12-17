@@ -3,9 +3,7 @@
   "main":"worker/cloudflare.mjs",
   "compatibility_date":"2026-06-01",
   "workers_dev":true,
-  "vars":{"COPY_PHASE":"seed"},
   "preview_urls":false,
   "build":{"command":"node cloudflare/build.mjs"},
-  "d1_databases":[{"binding":"DB","migrations_dir":"drizzle"}],
-  "triggers":{"crons":["* * * * *"]}
+  "d1_databases":[{"binding":"DB","database_name":"x-gacha-saves","database_id":"3695f19d-26cb-47fd-9e8c-62f023d40e37","migrations_dir":"drizzle"}]
 }

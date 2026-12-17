@@ -158,12 +158,12 @@ try{
  }
  Object.assign(data,previous||{})
 }catch{saveLocked=true;try{Object.assign(data,JSON.parse(originalSave))}catch{}}
-data.schema=42;data.cat??=data.mode===-2?9:0;data.edge??=0;data.lists??={};
+data.schema=42;data.cat??=data.mode===-2?9:0;data.edge??=0;data.lists??={};data.networks??={};
 let inviteCards=[],networkTime=0,xState={},xSharing=null,xRefreshTimer,xLock=false;
 const xNow=()=>Date.now()+networkTime;
 const tickets=()=>xTickets(data.edge,xNow());
-const xIcon=['✦','◈','◇','◉','★','＋','♡','◎','✷','⌕','◒','↗'];
-const xHints=['公開投稿からランダムに抽選','俳優・歌手・スポーツ選手など','企業や団体の公式アカウント','配信者の選定リスト','選定名簿のうちフォロワー1万人以上','自分で登録したフォロー先','自分で登録したフォロワー','招待と本人確認で参加','最近の投稿にいいね1,000件以上','1〜5文字で指定','利用できるカテゴリを混ぜて抽選','日本の急上昇ワード'];
+const xIcon=['✦','◈','◇','◉','★','＋','♡','◎','✷','⌕','◒','↗','⇄','◇'];
+const xHints=['公開投稿からランダムに抽選','俳優・歌手・スポーツ選手など','企業や団体の公式アカウント','配信者の選定リスト','選定名簿のうちフォロワー1万人以上','フォロー中の人','自分のフォロワー','招待と本人確認で参加','最近の投稿にいいね1,000件以上','1〜5文字で指定','利用できるカテゴリを混ぜて抽選','日本の急上昇ワード','お互いにフォロー','最近返信し合った人'];
 const xActions={};
 
 // The account identifies the author. The serial identifies one specific draw.
@@ -341,6 +341,7 @@ function home(){
  return '<div class="art" role="img" aria-label="Xガチャマシン"></div><section class="xHome">'+
  '<div class="xLead"><span>𝕏　G A C H A</span><h1>あなたのツイートが、<br><em>必殺技</em>になる。</h1></div>'+
  baseButton('xSelect','<i>'+xIcon[c]+'</i><strong>'+xCats[c]+'ガチャ'+word+'</strong><small>変更</small>','xPick')+
+ (xNetwork(c)?baseButton('xCat:'+c,esc(data.networks[c]?'@'+data.networks[c].handle+' ・ 前回候補 '+data.networks[c].count+'人':'手動リスト ・ '+(data.lists[c]?.length||0)+'人')+'　設定','netHome'):'')+
  '<div class="xPull">'+baseButton('xPull:1','単発ガチャ<small id="cost1"></small>')+baseButton('xPull:10','10連ガチャ<small id="cost10"></small>','ten')+'</div>'+
  '<div class="xUtil">'+baseButton('xPay','<span id="tickText">無料権 '+tickets()+' / 10</span>')+baseButton('rates','提供割合')+baseButton('search','ID検索')+'</div>'+
  '<div class="xDest">'+baseButton('xFate',ico('star')+'<b>今日の運命のXユーザー</b><small>'+(ready?'結果を見る':'無料')+'</small>')+
@@ -1470,10 +1471,72 @@ const xb=(name,label,disabled=false)=>baseButton(name,label,'sub',disabled);
 const xList=(items)=>'<div class="xGrid">'+items.join('')+'</div>';
 const xText=(id,hint,v='')=>'<input class="xInput" id="'+id+'" placeholder="'+esc(hint)+'" value="'+esc(v)+'" autocomplete="off" autocapitalize="off">';
 function warmX(){if([0,1,2,3,4,8,9,11].includes(data.cat)&&!data.pendingX&&!document.hidden)apiX('warm',{cat:data.cat,mode:data.mode,word:data.keyword},31000).catch(()=>{})}
+const socialOrder=[5,6,12,13],regularOrder=[0,1,2,3,4,8,9,10,11,7];
+function categoriesX(){
+ const tiles=ids=>xList(ids.map(i=>xb('xCat:'+i,'<b>'+xIcon[i]+' '+xCats[i]+'</b><small>'+xHints[i]+'</small>')));
+ dialog('ガチャを選ぶ','<div class="socialHeading">つながりガチャ<small>公開IDで候補を探す</small></div>'+tiles(socialOrder)+
+  '<div class="socialHeading">みんなのガチャ</div>'+xRow(xb('choose','全国の詳細設定 ・ 50モード'),xb('search','ID検索'))+tiles(regularOrder)+xb('rates','抽選の仕組み'))
+}
+function socialMenu(c){
+ const active=data.networks[c],last=active?.handle||data.networkID||'';
+ const about={
+  5:'自分がフォローしている公開アカウントから抽選。',
+  6:'自分をフォローしている公開アカウントから抽選。',
+  12:'フォロー・フォロワーの両方の一覧で確認できた人が対象。',
+  13:'直近30日の公開投稿でお互いに返信した人を探すよ。双方の返信が多い順に最大30人。実際の親しさとは関係ありません。'
+ }[c];
+ const text=c===13?'公開返信を調べる':'一覧を調べる';
+ const manual=c<7?'<details class="netManual"><summary>取得できないときはリストで登録</summary><p>フォロー関係の確認は省略。公開IDを2〜500人分、改行・空白・カンマで区切ってね。</p><textarea class="xInput" id="handles" aria-label="公開IDリスト" rows="4">'+esc((data.lists[c]||[]).join('\n'))+'</textarea>'+xRow(xb('xListSave:'+c,'リストを使う'),data.lists[c]?.length?xb('xListClear:'+c,'リストを消す'):'')+'</details>':'';
+ dialog(xCats[c]+'ガチャ','<div class="network"><p>'+about+'</p>'+
+  '<form id="networkForm" data-category="'+c+'"><label for="networkID">自分の公開X ID またはプロフィールURL</label>'+
+  '<input id="networkID" class="xInput" type="text" inputmode="url" placeholder="@ユーザー名" autocomplete="off" spellcheck="false" autocapitalize="none" maxlength="300" value="'+esc(last)+'" required>'+
+  '<button type="submit" class="action yellow">'+text+'</button></form>'+
+  '<div id="netResult" aria-live="polite"></div>'+
+  '<div class="netPrivacy">確認は無料。パスワード不要。公開情報の一部を使い、非公開・掲載拒否の人は除きます。<details><summary>公開IDの扱い</summary>照会時にFxTwitterやYahoo!リアルタイム検索へIDを送ります。設定したIDはこの端末に保存し、ここから削除できます。本人確認は行いません。</details></div>'+
+  (active?xRow(xb('xNetworkUse:'+c,'保存済みの設定で遊ぶ')):'')+manual+
+  xRow(xb('xSelect','ガチャを選び直す'),data.networkID?xb('xForgetNetwork','自動取得の全IDを消す'):'')+'</div>');
+ let choice=null,seq=0;
+ const box=$('#netResult'),input=$('#networkID'),form=$('#networkForm'),button=form.querySelector('button');
+ input.oninput=()=>{choice=null;seq++;box.replaceChildren();button.disabled=false;button.textContent=text};
+ async function scan(depth){
+  const h=parseHandle(input.value);
+  if(!h){box.innerHTML='<p>公開IDを英数字・下線の15文字以内で入力してね。</p>';return}
+  const ticket=++seq;
+  choice=null;button.disabled=true;button.textContent='確認中…';
+  box.innerHTML='<div class="xNote"><progress></progress>公開情報を確認中…</div>';
+  try{
+   const v=await apiX('network',{cat:c,network:{handle:h,depth}},27000);
+   if(seq!==ticket||!box.isConnected)return;
+   choice={handle:h,xid:v.xid,depth:v.pages,count:v.count,at:Date.now()};
+   const caption=v.count<2?'抽選には公開候補が2人以上必要です。':v.count<10?'10連では同じ人が複数回出ることがあります。':'抽選時に公開プロフィールを確認します。';
+   box.innerHTML='<div class="xNote netCount"><b>'+v.count+'人の候補</b><small>'+(c===13?'取得できた返信の範囲':v.pages+'ページ確認'+(v.partial?' ・ 一覧の一部':''))+'</small><small>'+caption+'</small></div>'+
+    (v.count>=2?btn('xNetworkApply','このガチャを使う','action yellow'):'')+
+    (v.more?xRow(xb('xNetworkNext','さらに探す')):'');
+   if(v.more)xActions.xNetworkNext=()=>{if(choice&&box.isConnected)return scan(min(5,choice.depth+1))};
+  }catch(e){
+   if(seq===ticket&&box.isConnected)box.innerHTML='<div class="xNote"><b>確認できませんでした</b><small>'+esc(e.status?e.message:'接続を確認して再度試してね。')+'</small></div>'
+  }finally{if(seq===ticket){button.disabled=false;button.textContent=text}}
+ }
+ form.onsubmit=e=>{e.preventDefault();e.stopPropagation();if(!button.disabled)scan(c===12?2:1)};
+ xActions.xNetworkApply=()=>{
+  if(!choice||choice.count<2||!box.isConnected||choice.handle!==parseHandle(input.value))return;
+  data.networkID=choice.handle;data.networks[c]=choice;useNetwork(c)
+ }
+}
+function useNetwork(c){
+ if(!data.networks[c])return socialMenu(c);
+ data.cat=c;save();go('home')
+}
+Object.assign(xActions,{
+ xNetworkUse:p=>useNetwork(+p),
+ xForgetNetwork:()=>{delete data.networkID;data.networks={};if(xNetwork(data.cat))data.cat=0;save();go('home');toast('自動取得用のIDを端末から消しました')},
+ xListClear:p=>{delete data.lists[p];if(!data.networks[p]&&data.cat===+p)data.cat=0;save();render();socialMenu(+p)}
+})
+
 function xPick(c){
  if(c===9)return keywordDialog();
  if(c===7)return roomMenu(data.room);
- if(c===5||c===6)return dialog(xCats[c]+'ガチャ','<p>任意の公開IDを2〜500人。空白、改行、カンマで区切ってね。Xとの連携・パスワード入力は不要。</p><textarea class="xInput" id="handles" rows="6">'+esc((data.lists[c]||[]).join('\n'))+'</textarea>'+xb('xListSave:'+c,'リストを使う'));
+ if(xNetwork(c))return socialMenu(c);
  data.cat=c;if(data.mode===customMode)data.mode=-1;save();go('home');warmX()
 }
 async function drawX(n,fate=false,cat=data.cat,pay=false){
@@ -1484,7 +1547,7 @@ async function drawX(n,fate=false,cat=data.cat,pay=false){
  if(pay&&data.coins<n)return inventory();
  const op=crypto.randomUUID().replaceAll('-','');
  playerToken();
- data.pendingX={op,n,fateDate:fate?xDay(xNow()):undefined,cat:fate?0:cat,mode:fate?-1:data.mode,word:data.keyword,lists:cat===10?data.lists:undefined,ids:data.lists[cat],room:data.room,coins:pay,legacy:pay&&data.coins>=n,fate};
+ data.pendingX={op,n,fateDate:fate?xDay(xNow()):undefined,cat:fate?0:cat,mode:fate?-1:data.mode,word:data.keyword,lists:!fate&&cat===10?Object.fromEntries(Object.entries(data.lists).filter(([k])=>!data.networks[k])):undefined,ids:!fate&&cat<7&&!data.networks[cat]?data.lists[cat]:undefined,network:!fate&&xNetwork(cat)?data.networks[cat]:undefined,networks:!fate&&cat===10?data.networks:undefined,room:data.room,coins:pay,legacy:pay&&data.coins>=n,fate};
  if(!save()){delete data.pendingX;return}
  await resumeX()
 }
@@ -1532,18 +1595,18 @@ async function resumeX(){
  }catch(e){
   loading=false;operation=null;
   if(e.status<500&&e.status!==409){delete data.pendingX;save()}
-  go('home');dialog('ガチャの確認', '<p>'+esc(e.status?e.message:'接続が途切れました。受取を再開してね。')+'</p><p>'+(data.pendingX?'同じ受付番号で確認します。':'消費はありません。')+'</p>'+xRow(xb(data.pendingX?'xResume':'close',data.pendingX?'受取再開':'閉じる'),xb('xSelect','カテゴリ変更')))
+  go('home');dialog('ガチャの確認', '<p>'+esc(e.status?e.message:'接続が途切れました。受取を再開してね。')+'</p><p>'+(data.pendingX?'同じ受付番号で確認します。':'消費はありません。')+'</p>'+xRow(xb(data.pendingX?'xResume':'close',data.pendingX?'受取再開':'閉じる'),!data.pendingX&&xNetwork(p.cat)?xb('xCat:'+p.cat,'取得設定'):xb('xSelect','カテゴリ変更')))
  }finally{clearInterval(clock);xLock=false}
 }
 Object.assign(xActions,{
  xPull:p=>drawX(+p),xPaid:p=>drawX(+p,false,data.cat,true),xResume:resumeX,xFate:()=>drawX(1,true),
  xFirst:()=>dialog('おすすめ4体を編成したよ',formation(teamCards())+'<p>前衛が攻撃を受け止め、後衛が援護。戦闘は自動で進むよ。</p>'+xRow(xb('xSkip','案内を終了'),xb('episode:1','最初のバトル'))),
  xSkip:()=>{data.guide=false;data.guideOff=true;save();modal.close()},
- xSelect:()=>dialog('ガチャを選ぶ',xRow(xb('choose','全国の詳細設定 ・ 50モード'),xb('search','ID検索'))+xList(xCats.map((v,i)=>xb('xCat:'+i,'<b>'+xIcon[i]+' '+v+'</b><small>'+xHints[i]+'</small>')))+xb('rates','抽選の仕組み')),
+ xSelect:categoriesX,
  xCat:p=>xPick(+p),
- xListSave:p=>{const ids=[...new Set($('#handles').value.trim().split(/[\s,、]+/).map(h=>h.replace(/^@/,'').toLowerCase()))];if(ids.length<2||ids.length>500||!ids.every(xHandle))return toast('正しい公開IDを2〜500人分入力してね');data.lists[p]=ids;data.cat=+p;save();go('home')},
+ xListSave:p=>{const ids=[...new Set($('#handles').value.trim().split(/[\s,、]+/).map(h=>h.replace(/^@/,'').toLowerCase()))];if(ids.length<2||ids.length>500||!ids.every(xHandle))return toast('正しい公開IDを2〜500人分入力してね');data.lists[p]=ids;delete data.networks[p];data.cat=+p;save();go('home')},
  xPay:()=>dialog('無料ガチャ権 '+tickets()+' / 10','<p>1分ごとに1回、最大10回。Xコインなら待ち時間なし。</p><p>旧セーブ由来など、サーバーで確認できないコインで引いたカードは、挑戦状・週間大会・展示には使えません。</p>'+xRow(xb('xPaid:1','単発 1 X',!data.coins),xb('xPaid:10','10連 10 X',data.coins<10))),
- xMore:()=>dialog('その他',(data.badge?'<div class="xNote">称号　'+esc(data.badge)+'</div>':'')+xList([['battle','バトル'],['xDex:0','図鑑'],['xDex:7','実績・称号'],['xGallery','展覧会'],['items','アイテム'],['xShare:team','編成を共有'],['xSettings','演出・保存'],['xPrivacy','掲載拒否・通報'],['xGuide','遊び方'],['book:0','技を調べる']].map(([k,n])=>xb(k,n)))+'<p>Xガチャ v43 ・ 非公式ゲーム<br>能力はすべてゲーム専用。本人の知性・価値・性格とは無関係です。</p>'),
+ xMore:()=>dialog('その他',(data.badge?'<div class="xNote">称号　'+esc(data.badge)+'</div>':'')+xList([['battle','バトル'],['xDex:0','図鑑'],['xDex:7','実績・称号'],['xGallery','展覧会'],['items','アイテム'],['xShare:team','編成を共有'],['xSettings','演出・保存'],['xPrivacy','掲載拒否・通報'],['xGuide','遊び方'],['book:0','技を調べる']].map(([k,n])=>xb(k,n)))+'<p>Xガチャ v47 ・ 非公式ゲーム<br>能力はすべてゲーム専用。本人の知性・価値・性格とは無関係です。</p>'),
  xGuide:()=>dialog('遊び方','<p>無料10連を引き、おすすめの4枚でストーリーへ。報酬のコインで追加抽選。余ったカードは育成素材や継承用に使えるよ。</p>'+xRow(xb('home','ガチャ'),xb('xTeach','初戦の案内'),xb('plans','作戦室'))),
  xTeach:()=>{data.guide=true;data.guideOff=false;save();if(data.team.length===4)xActions.xFirst();else go('home')},
  xSettings:()=>dialog('演出・保存',xList([['lite','演出簡略化'],['vibrate','振動'],['soft','点滅を抑える'],['sound','効果音']].map(([k,v])=>xb('xToggle:'+k,v+'　'+(data[k]?'ON':'OFF'))))+xRow(xb('xBackup','セーブを書き出す'),xb('xRestore','移行前に復元'))+(data.lastSpeedX?'<div class="xNote">直近の抽選時間'+Object.entries(data.lastSpeedX).map(([n,[ms,c]])=>'<small>'+esc(xCats[c])+' ・ '+n+'枚　'+Number(ms)+' ms</small>').join('')+'<small>結果画面の準備まで。演出と画像読込を除く。</small></div>':'')+'<p>手持ちはこのブラウザに保存。書き出しには本人確認用の秘密情報が入るので他人には渡さないでね。</p>'),

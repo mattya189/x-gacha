@@ -405,14 +405,18 @@ async function lookup(h,postId){
     if(typeof a?.author?.screen_name!=='string'||a.author.screen_name.toLowerCase()!==h||a.reposted_by||!okNum(a.views)||!a.views||![a.likes,a.reposts,a.replies].every(okNum))continue;
     count+=a.likes+a.reposts+a.replies;views+=a.views;n++;
   }
-  const val={pendingTitles:true,xid:String(u.id||""),handle:u.screen_name,name:String(u.name||h).slice(0,70),f:u.followers,b:u.following,posts:u.statuses??u.tweets??null,
-     m:okNum(u.media_count)?u.media_count:null,joined:new Date(u.joined).toISOString().slice(0,10),
-     replyRate:rows.length?rows.filter(t=>t.replying_to||t.replying_to_status||t.in_reply_to_status_id).length/rows.length:null,n,er:views?+(100*count/views).toFixed(3):null,live:true,
-     avatar:/^https:\/\/pbs\.twimg\.com\/profile_images\/[0-9]+\/[\w.-]+$/.test(u.avatar_url)?u.avatar_url.replace('_normal.', '_bigger.'):''
-  };
+  const val=graphCard(u,rows,n,views?+(100*count/views).toFixed(3):null);
   if(cache.size>=400)cache.delete(cache.keys().next().value);
   cache.set(h,{val,choices:[...choices.values()],exp:Date.now()+60000});
   return dealTitles(val,choices.values());
+}
+function graphCard(u,rows=[],n=0,er=null){
+  const h=u.screen_name.toLowerCase();
+  return {pendingTitles:true,titles:[],phrases:[],xid:String(u.id||""),handle:u.screen_name,name:String(u.name||h).slice(0,70),f:u.followers,b:u.following,posts:u.statuses??u.tweets??null,
+     m:okNum(u.media_count)?u.media_count:null,joined:new Date(u.joined).toISOString().slice(0,10),
+     replyRate:rows.length?rows.filter(t=>t.replying_to||t.replying_to_status||t.in_reply_to_status_id).length/rows.length:null,n,er,live:true,
+     avatar:/^https:\/\/pbs\.twimg\.com\/profile_images\/[0-9]+\/[\w.-]+$/.test(u.avatar_url)?u.avatar_url.replace('_normal.', '_bigger.'):''
+  };
 }
 export default {async fetch(req,env,ctx){
  const url=new URL(req.url);

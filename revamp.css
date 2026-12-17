@@ -50,3 +50,24 @@ textarea.xInput,input.xInput,.xPanel select{width:100%;padding:12px;border-radiu
 @keyframes feint{0%,45%{opacity:.15;scale:.25}80%{scale:1.5}}
 @keyframes revival{30%{transform:translateY(150%) rotate(20deg);opacity:0}70%{transform:translateY(-15%);opacity:1}}
 @media(prefers-reduced-motion:reduce){.newX,.newX *{animation:none!important}}
+.socialHeading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;font-weight:800;font-size:16px;gap:6px;margin:16px 0 8px}
+.socialHeading small{font-size:13px;font-weight:600;color:#ccb9f5}
+.socialHeading:first-child{margin-top:4px}
+.socialHeading:first-child+.xGrid button{background:linear-gradient(125deg,#302648,#1e192c);border-color:#53436e}
+.network{font-size:16px;line-height:1.55}
+.network .action{width:100%;margin:8px 0 10px;min-height:48px}
+.network form{display:block;margin:0 0 8px}
+.network form input{display:block;min-width:0;box-sizing:border-box}
+.network form button.action{margin:2px 0 8px}
+.network input:focus,.network textarea:focus{outline:2px solid #cdaaff;outline-offset:2px}
+.netCount small{display:block}
+.network label{font-weight:700;font-size:14px}
+.network small,.netPrivacy,.network .xNote small{font-size:14px;line-height:1.6;color:#c7bfdc}
+.netPrivacy summary{cursor:pointer;padding-block:8px;color:#dfceff;font-weight:700}
+.network p{font-size:16px;line-height:1.6}
+.netCount b{font-size:22px}
+.netManual{margin:16px 0;border-block:1px solid #463959;padding:12px 0}
+.netManual summary{cursor:pointer;font-size:15px;font-weight:700}
+.netHome{font-size:14px;color:#e1d4ff;min-height:34px;overflow-wrap:anywhere;margin:-4px 0}
+.xPick strong{overflow-wrap:anywhere}
+@media(max-width:400px){.xPick{padding-inline:10px;gap:8px}.xPick strong{font-size:16px}.xPick small{flex-shrink:0}.network .xRow button{padding:10px}}

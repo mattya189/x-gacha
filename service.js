@@ -125,12 +125,17 @@ async function xService(req,env,ctx){
   const fate=await readReceipt('day'+day);
   return redactX({...self(),moderation:!!env.X_ADMIN,fate:fate&&visibleX(fate.items,blocked)?fate:null},blocked)
  }
+ if(a==='network'){
+  graphLimit(owner,now);
+  const {rows,more,pages,partial,root}=await graphRoster(p.cat,p.network,blocked,ctx,true);
+  return {count:rows.length,more,pages,partial,xid:root.id}
+ }
  if(a==='warm'){
   if([0,1,2,3,4,8,9,11].includes(p.cat))await poolFetch(p.cat,p,10,blocked,[],null,true);
   return {ready:true}
  }
  if(a==='draw'){
-  const {n,fate}=p;requireX(xKey(p.op)&&[1,10].includes(n)&&Number.isInteger(p.cat)&&p.cat>=0&&p.cat<12&&(!fate||n===1));
+  const {n,fate}=p;requireX(xKey(p.op)&&[1,10].includes(n)&&Number.isInteger(p.cat)&&p.cat>=0&&p.cat<xCats.length&&(!fate||n===1));
   const fateDate=fate&&p.fateDate===day-1&&now%86400000>=54000000&&now%86400000<54600000?p.fateDate:day;
   const op=fate?'day'+fateDate:p.op;
   const past=await readReceipt(op);if(past)return redactX({...self(),...past},blocked);
@@ -139,9 +144,9 @@ async function xService(req,env,ctx){
   if(cat===10){
    const options=[0,1,2,3,4,8,11];
    if(keywordInfo(p.word).valid)options.push(9);
-   for(let i of [5,6])if(p.lists?.[i]?.length>=2)options.push(i);
+   for(let i of [5,6,12,13])if(p.networks?.[i]?.handle||i<7&&p.lists?.[i]?.length>=2)options.push(i);
    if(xKey(p.room))options.push(7);
-   cat=pick(options);p.ids=p.lists?.[cat]
+   cat=pick(options);p.ids=p.lists?.[cat];p.network=p.networks?.[cat]
   }
   if(cat===7){
    requireX(xKey(p.room),'招待URLから参加してね');
@@ -151,7 +156,12 @@ async function xService(req,env,ctx){
   }
   requireX(price||fate||xTickets(w.edge,now)>=n,'無料ガチャ権が不足しています。1分で1回回復します。');
   const recent=JSON.parse(w.history);
-  let list=await poolFetch(cat,p,n,blocked,recent,ctx);
+  let list;
+  if(xNetwork(cat)&&(p.network||cat>=12)){
+   try{
+    list=await drawNetwork(cat,p.network,n,blocked,recent,ctx)
+   }catch(e){if(p.cat!==10||![400,422].includes(e.status))throw e;list=[]}
+  }else list=await poolFetch(cat,p,n,blocked,recent,ctx);
   if(!list.length&&p.cat===10&&cat!==0&&pauseUntil<=Date.now()){cat=0;list=await poolFetch(0,p,n,blocked,recent,ctx)}
   requireX(list.length===n,pauseUntil>Date.now()?'取得先の回数制限中。約'+Math.ceil((pauseUntil-Date.now())/1000)+'秒後に再試行してね。':'公開プロフィールを必要人数分確認できませんでした。条件を変えるか時間をおいて再試行してね。',422);
   const items=list.map(v=>({...issue(v,cat,now),category:p.cat})),edge=price||fate?w.edge:max(now,w.edge)+60000*n;

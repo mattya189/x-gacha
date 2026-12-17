@@ -5,7 +5,7 @@ import {setTimeout as nap} from 'node:timers/promises'
 import {localDB} from '../scripts/local-db.mjs'
 import app from '../worker/cloudflare.mjs'
 const read=f=>fs.readFileSync(f,'utf8'),sample=JSON.parse(read('accounts.json')),DB=localDB(),env={DB,X_ADMIN:crypto.randomUUID()};
-DB.prepare("CREATE TABLE cf_move(id INTEGER PRIMARY KEY, phase TEXT)").run();DB.prepare("INSERT INTO cf_move VALUES (1,'live')").run();
+DB.prepare("CREATE TABLE cf_move(id INTEGER PRIMARY KEY, phase TEXT,idx INTEGER,cursor INTEGER,expiry INTEGER)").run();DB.prepare("INSERT INTO cf_move(id,phase) VALUES (1,'live')").run();
 const changes=()=>DB.prepare("SELECT total_changes() AS n").first().n;
 const before=changes()
 const realNow=Date.now;let time=realNow();Date.now=()=>time;

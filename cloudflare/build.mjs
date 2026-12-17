@@ -7,6 +7,7 @@ if(!sql.every(s=>/^CREATE (TABLE|INDEX) /.test(s)))throw Error('Review new migra
 const schema=sql.map(s=>s.replace(/^CREATE (TABLE|INDEX) /,'CREATE $1 IF NOT EXISTS '))
 const tables=sql.map(s=>s.match(/^CREATE TABLE (\w+)/)?.[1]).filter(Boolean)
 const game=read('worker/index.js').replace('export default {async fetch(req,env,ctx)', 'const game63={async fetch(req,env,ctx)')
+ .replace("const shareURL='https://x-gacha.mattya189.chatgpt.site/';","const shareURL=location.origin+'/';")
  .replace('if(ctx?.waitUntil)ctx.waitUntil(titleDrain63(db,blocked,[]).catch(()=>{}))','')
  .replace(/if\(ctx\?\.waitUntil\)ctx.waitUntil\(titleDrain63\(db,blocked,settled.items[^\n]+/,'')
  .replace('ORDER BY due LIMIT 4','ORDER BY due LIMIT 2')

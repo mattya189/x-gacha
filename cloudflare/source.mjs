@@ -26,6 +26,10 @@ async function oldMigration63(req,env){
 }
 export default {async fetch(req,env,ctx){
  if(new URL(req.url).pathname.startsWith('/migration/'))return oldMigration63(req,env)
+ if(env.COPY_PHASE==='moved'&&/^https:\/\/x-gacha\.[a-z0-9-]+\.workers\.dev$/.test(env.TRANSFER_ORIGIN)){
+  if(req.method==='GET'&&new URL(req.url).pathname==='/')return new Response(null,{status:302,headers:{'Location':env.TRANSFER_ORIGIN+'/','Cache-Control':'no-store'}})
+  return Response.json({error:'移行が完了しました。ページを再読み込みしてね。'},{status:409})
+ }
  if(env.COPY_PHASE==='final'&&req.method==='POST')return Response.json({error:'セーブ移行の最終確認中です。時間をおいて再試行してください。'},{status:503})
  return oldGame63.fetch(req,env,ctx)
 }}

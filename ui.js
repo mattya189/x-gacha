@@ -163,7 +163,7 @@ let inviteCards=[],networkTime=0,xState={},xSharing=null,xRefreshTimer,xLock=fal
 const xNow=()=>Date.now()+networkTime;
 const tickets=()=>xTickets(data.edge,xNow());
 const xIcon=['✦','◈','◇','◉','★','＋','♡','◎','✷','⌕','◒','↗','⇄','◇'];
-const xHints=['公開投稿からランダムに抽選','俳優・歌手・スポーツ選手など','企業や団体の公式アカウント','配信者の選定リスト','選定名簿のうちフォロワー1万人以上','フォロー中の人','自分のフォロワー','招待と本人確認で参加','最近の投稿にいいね1,000件以上','1〜5文字で指定','利用できるカテゴリを混ぜて抽選','日本の急上昇ワード','お互いにフォロー','最近返信し合った人'];
+const xHints=['公開投稿からランダムに抽選','俳優・歌手・スポーツ選手など','企業や団体の公式アカウント','VTuber・動画配信者','公開候補のうちフォロワー1万人以上','フォロー中の人','自分のフォロワー','招待と本人確認で参加','最近の投稿にいいね1,000件以上','1〜5文字で指定','利用できるカテゴリを混ぜて抽選','日本の急上昇ワード','お互いにフォロー','最近返信し合った人'];
 const xActions={};
 
 // The account identifies the author. The serial identifies one specific draw.
@@ -727,7 +727,7 @@ function info(u){
 function source(u){if(u.towerEnemy)return '公開投稿から抽選。技と速さはIDや投稿の反応をもとに決定し、能力は階数に応じて調整。';if(u.storyEnemy)return '公開名簿をもとにしたストーリー専用の敵。技はユーザー名（@ID）から算出して固定。能力はステージに応じたゲーム内の値です。';if(u.partial)return 'Yahoo!リアルタイム検索で投稿者を確認。プロフィール未取得のため共通の基礎値を使用。技はアカウントIDの下9桁を3桁ずつ分けた値（IDがなければユーザー名からの計算値）と投稿への反応数から仮決定。入手時の値を保持しています。';return (u.live?'FxTwitterで取得した公開値':'TwStalker掲載の公開値を丸めた参考データ。開設日は月初で計算')+'。'+(u.n?'反応率は確認できた投稿'+u.n+'件の返信・リポスト・いいねの合計を表示数で割った概算。':'反応率不明のため知力はFF比と基礎値から計算。')+(u.posts==null?' 総投稿数が不明のため、メディア投稿頻度・フォロー数・フォロワー数・経過日数とID補正で速さを算出（基礎値'+u.profileSpeed+'）。技の抽選には投稿数を加算しません。':'')+(u.m==null?' メディア数は不明。防御は共通の基礎値87、技の抽選では加算なし。':'')}
 function rates(){
  dialog('提供割合','<h3>カードのレア度</h3><p>どのアカウントも同じ確率。1枚ずつ抽選し、特殊個体とは別に決まります。</p>'+grades.map((g,i)=>'<div class="rankline"><b style="color:'+colors[i]+'">'+g+'</b> コスト '+(i+1)+'　能力 ＋'+i*5+'%<b>'+gradeWeights[i]/100+'%</b></div>').join('')+'<p>新規カードのHP・攻撃・防御・知力・速度・支援に適用。会心と抵抗は1段階につき＋1。以前のカードは入手時のまま。</p><h3>特殊個体</h3><p>1枚につき専用枠を1回抽選。通常は98.74%。ID検索は従来どおり専用枠なし。</p>'+formsX.slice(1).map((f,i)=>'<div class="rankline">'+f[0]+'　'+f[2]+'種類 <b>'+f[3].toFixed(2)+'%</b>'+btn('xDemo:'+(i+1),'演出','sub')+'</div>').join('')+
- '<p>無料権は最大10回。1分で1回回復。コインは1枚1 X、ID検索は5 X。取得失敗時の消費なし。</p><details><summary>抽選対象・レア度</summary><p>全国は全公開投稿のうち検索で取得できた候補が対象。最大200件から直近100人を避けて抽選。指定リストと身内は重複あり。キーワードは最大100件。カテゴリは選定リストと公開情報で分類し、網羅性や本人性は保証しません。</p><p>通常技の抽選配分</p>'+bands.map((n,i)=>'<p>'+grades[i]+'　#'+((bands[i-1]||0)+1)+'〜'+n+'　'+odds[i]/100+'%</p>').join('')+'</details>'+btn('xDex:4','専用能力図鑑','sub'))
+ '<p>無料権は最大10回。1分で1回回復。コインは1枚1 X、ID検索は5 X。取得失敗時の消費なし。</p><details><summary>抽選対象・レア度</summary><p>全国は全公開投稿のうち検索で取得できた候補が対象。直近最大500枚の履歴から、最近引いていない人を優先。候補が少ない場合は重複あり。キーワードは最大100件。カテゴリは選定リストと公開情報で分類し、網羅性や本人性は保証しません。</p><p>通常技の抽選配分</p>'+bands.map((n,i)=>'<p>'+grades[i]+'　#'+((bands[i-1]||0)+1)+'〜'+n+'　'+odds[i]/100+'%</p>').join('')+'</details>'+btn('xDex:4','専用能力図鑑','sub'))
 }
 function parseHandle(value){
  const input=value.normalize('NFKC').replace(/[\u200b-\u200f\ufeff]/g,'').trim();
@@ -1547,10 +1547,23 @@ const xList=(items)=>'<div class="xGrid">'+items.join('')+'</div>';
 const xText=(id,hint,v='')=>'<input class="xInput" id="'+id+'" placeholder="'+esc(hint)+'" value="'+esc(v)+'" autocomplete="off" autocapitalize="off">';
 function warmX(){if([0,1,2,3,4,8,9,11].includes(data.cat)&&!data.pendingX&&!document.hidden)apiX('warm',{cat:data.cat,mode:data.mode,word:data.keyword},31000).catch(()=>{})}
 const socialOrder=[5,6,12,13],regularOrder=[0,1,2,3,4,8,9,10,11,7];
+async function showDirectory(){
+ dialog('ガチャ候補の人数','<p id="dirStatus">名簿を確認中…</p>'+xb('xSelect','ガチャ選択へ'))
+ const status=$('#dirStatus')
+ for(let i=0;i<22&&modal.open&&status===$('#dirStatus');i++){
+  try{
+   const v=await apiX('directory',{},30500)
+   if(!modal.open||status!==$('#dirStatus'))return
+   status.innerHTML=[1,2,3,4,0].map(c=>'<span class="rankline">'+(c===0?'全国・追加候補':c===3?'VTuber・配信者':xCats[c])+'<b>'+fmt(v.counts[c])+' 人</b></span>').join('')+'<small>重複IDを除いた候補数。全国の投稿検索分は別枠。公開状況や取得条件により実際の抽選人数は変わります。<br>出典　選定名簿・Wikidata（CC0）・VSinger &amp; Singer Tracker</small>'+(v.more&&i<21?'<br>名簿を更新中…　閉じても遊べます':'')
+   if(!v.more)return
+  }catch{status.textContent='名簿を確認できませんでした。時間をおいて試してね。';return}
+  await new Promise(done=>setTimeout(done,2600))
+ }
+}
 function categoriesX(){
  const tiles=ids=>xList(ids.map(i=>xb('xCat:'+i,'<b>'+xIcon[i]+' '+xCats[i]+'</b><small>'+xHints[i]+'</small>')));
  dialog('ガチャを選ぶ','<div class="socialHeading">つながりガチャ<small>公開IDで候補を探す</small></div>'+tiles(socialOrder)+
-  '<div class="socialHeading">みんなのガチャ</div>'+xRow(xb('choose','全国の詳細設定 ・ 50モード'),xb('search','ID検索'))+tiles(regularOrder)+xb('rates','抽選の仕組み'))
+  '<div class="socialHeading">みんなのガチャ</div>'+xRow(xb('choose','全国の詳細設定 ・ 50モード'),xb('search','ID検索'))+tiles(regularOrder)+xRow(xb('xDirectory','候補の人数'),xb('rates','抽選の仕組み')))
 }
 function socialMenu(c){
  const active=data.networks[c],last=active?.handle||data.networkID||'';
@@ -1689,7 +1702,7 @@ Object.assign(xActions,{
  xPull:p=>drawX(+p),xPaid:p=>drawX(+p,false,data.cat,true),xResume:()=>resumeX(true),xFate:()=>drawX(1,true),
  xFirst:()=>dialog('おすすめ4体を編成したよ',formation(teamCards())+'<p>前衛が攻撃を受け止め、後衛が援護。戦闘は自動で進むよ。</p>'+xRow(xb('xSkip','案内を終了'),xb('episode:1','最初のバトル'))),
  xSkip:()=>{data.guide=false;data.guideOff=true;save();modal.close()},
- xSelect:categoriesX,
+ xSelect:categoriesX,xDirectory:showDirectory,
  xCat:p=>xPick(+p),
  xListSave:p=>{const ids=[...new Set($('#handles').value.trim().split(/[\s,、]+/).map(h=>h.replace(/^@/,'').toLowerCase()))];if(ids.length<2||ids.length>500||!ids.every(xHandle))return toast('正しい公開IDを2〜500人分入力してね');data.lists[p]=ids;delete data.networks[p];data.cat=+p;save();go('home')},
  xPay:()=>dialog('無料ガチャ権 '+tickets()+' / 10','<p>1分ごとに1回、最大10回。Xコインなら待ち時間なし。</p><p>旧セーブ由来など、サーバーで確認できないコインで引いたカードは、挑戦状・週間大会・展示には使えません。</p>'+xRow(xb('xPaid:1','単発 1 X',!data.coins),xb('xPaid:10','10連 10 X',data.coins<10))),

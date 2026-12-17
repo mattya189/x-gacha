@@ -1,10 +1,17 @@
-# Xガチャ v55
+# Xガチャ v58
 
-[ゲームを開く](https://x-gacha.mattya189.chatgpt.site/)　｜　[更新前のソース](https://github.com/mattya189/x-gacha/tree/ca5973486d6e0afd6e08ea2fbc5f16f8d802d982)　｜　[v42の10万戦の集計](docs/balance-v42.csv)
+[ゲームを開く](https://x-gacha.mattya189.chatgpt.site/)　｜　[更新前のソース](https://github.com/mattya189/x-gacha/tree/e875c3ca2ad75ccda87acc3eef86e419b15c8db8)　｜　[v42の10万戦の集計](docs/balance-v42.csv)
 
 **あなたのツイートが、必殺技になる。**
 
 公開投稿から見つかったアカウントを集めて4対4のオートバトルを楽しむ非公式ゲーム。能力値やタイプはゲームでの効果を表します。実在人物の能力や人格を評価するものではありません。
+
+## v58　候補名簿と重複対策
+
+- 「ガチャ → 候補の人数」でカテゴリごとの候補を確認。重複ハンドルと非表示指定を除く。名簿全員が現在も活動中とは限らず、抽選時にプロフィールを照合する。本人性の保証はない。
+- [Wikidata](https://www.wikidata.org/wiki/Wikidata:Data_access)（CC0）のXユーザー名と職業・企業種別・配信チャンネルなどの関連情報、および [VSinger & Singer Tracker](https://github.com/himyjan/yt-vsinger-singer-disover) の日本・台湾向け公開VTuber名簿に明記されたXハンドルを使用。世界の候補を含む。インフルエンサーは抽選時にフォロワー1万人以上に限定。
+- lineup の負の source に7日間隔で候補を分割キャッシュ。更新失敗時は最長28日で失効。未取得時は元の選定名簿から抽選。全国おまかせは投稿検索と追加候補を併用。キーワード、トレンド、つながりには別の名簿を混ぜない。
+- 直近最大500枚のハンドルと取得できたX数値IDをサーバーに記録。抽選前の補充、抽選結果の両方で履歴を考慮。小さなグループでは一巡後に再抽選する。ガチャ権、レア度の確率、個体の保存は従来どおり。
 
 ## v55　プロフィール画像の修正
 

@@ -255,7 +255,7 @@ async function graphRoster(cat,spec,blocked,ctx,probe=false){
 async function drawNetwork(cat,spec,n,blocked,recent,ctx){
  const roster=await graphRoster(cat,spec,blocked,ctx);
  const ready=[],seen=new Set(),candidates=shuffle(roster.rows);
- const rank=v=>recent.lastIndexOf(v.handle);
+ const rank=v=>lastSeen(recent,{handle:v.handle,xid:v.id});
  candidates.sort((a,b)=>rank(a)-rank(b));
  const deadline=Date.now()+13500;
  for(let i=0;i<min(16,candidates.length)&&ready.length<max(2,n)&&Date.now()<deadline;i+=4){
@@ -274,9 +274,7 @@ async function drawNetwork(cat,spec,n,blocked,recent,ctx){
   }
  }
  requireX(ready.length>=2,'公開状態を確認できた候補が2人未満です。対象を広げるか、別のガチャを選んでね。',422);
- const out=[];
- while(out.length<n)out.push(...shuffle(ready));
- return out.slice(0,n)
+ return diverse(ready,recent,n)
 }
 
  return {graphRoster,drawNetwork}

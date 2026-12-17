@@ -14,8 +14,8 @@ function requestJobs(){
 function requireX(ok,msg='入力を確認してね',status=400){if(!ok)throw Object.assign(new Error(msg),{status})}
 const checkProfile=async h=>{const u=(await reader(h,'')('')).user;return readable(u,h)?u:null}
 const curated=[
- '', 'aiko_dochibi hikakin pamyurin matsu_bouzu ado1024imokenp ariyoshihiroiki MasakiSuda yonezu_kenshi utadahikaru KKeiko_official GACKT tsuda_ken Suzu_Mg KAJI__OFFICIAL uno_uno_0716 Toshlofficial YoshikiOfficial MIYAVI_OFFICIAL hayami_official yukitsunoda07 Yui__Ohashi YUZURUofficial_ HydeOfficial_ takeshi_tsuruno',
- 'NintendoAmerica HondaJP NitoriOfficial NHK_PR nhk_news JAL_Official_jp Francfranc_web USJ_Official toysrus_jp KONAMI573ch hanshintigersjp swallowspr seganewsnavi ReutersJapan FlyTeamNews iVoCE voguejp ramenwalker BETSUMAGAnews 4GamerNews comiketofficial RocketNews24 The_Japan_News TDR_PR REDSOFFICIAL GoogleJapan LouisVuitton_JP t_features HAWKS_official gucci_jp sanrio_news FDMA_JAPAN CocaColaJapan Gap_JP oricon moussyofficial CAPCOM_MHB nico_nico_info atcosmenet tbsnewsdig sushiro_pr BDFF_OFFICIAL YahooNewsTopics jfa_nadeshiko TGCnews JINS_PR loveplusproject fctokyoofficial Pokemon_cojp pawapuro_pro thankyoumart ANNASUI_japan OCTOPATH_PR doraemonChannel NetflixJP Sankei_news lions_official utapri_official AmazonJP DQ_PR pad_sexy TOYOTA_PR pokemon_movie GMOBB_PR ZeldaOfficialJP Xbox_JP Wacoal_News japantimes BloombergJapan tbs_pr bnei876 DragonsOfficial SpotifyJP pokken_official akahata_PR evangelion_co DAITOGIKEN_JP XcorpJP YouTubeJapan gizmodojapan news_pia animateinfo mainichijpnews walkerplus_news NHKSO_Tokyo NHK_PR nhk_kabun nhk_n_sp nhk_kouhaku NHK_seikatsu',
+ '', 'aiko_dochibi hikakin pamyurin matsu_bouzu ado1024imokenp ariyoshihiroiki masakisuda yonezu_kenshi utadahikaru kkeiko_official gackt tsuda_ken suzu_mg kaji__official uno_uno_0716 toshlofficial yoshikiofficial miyavi_official hayami_official yukitsunoda07 yui__ohashi yuzuruofficial_ hydeofficial_ takeshi_tsuruno leo_osaki 14soccer14tsuka 0414neymarlove mongoalhaseyu scandal_band nekoyanagi_line hayashi_akihir0 takuro815 sho___tta jessybondgirl kangoku_tantou kyusakamoto9 leijimatsumoto shoito0724 mika_sugimotooo nao_kodaira iamyuuki4424 ladygaga funaki_fit h_kanna_0203 kobari_77 tsuyoshi30 yoria04 kitoakari_1016 puffy misato_n428 a9_official kentarohohi gottsu6 tsukahara6 namashitsujijp yukiyaarashiro lovbus fukumura_mizuki kaito_yam hatoyamayukio rikiharakawa shunki_5 jtl_president izuryu1106 yui0630susaki shomacchi gliskm taiyoreysol2 tomi_shimomura paya238 mc_thanksgiving iwashi_azu1014 animo33 enma_dororon gontaro2520 yusukeshimada10 nasukawa24 kaz_yamauchi 13_hiroshi massahirof kohei198913 akb48_staff syunta0010 niekawaayumi yabejiro26 kaito219reysol8 tatsu1022soccer 110kazu28 komoge11 chantakexxx doan_ritsu nakayuji kojivvn8 imotodesse higashinokeigo_ matsuura_aya gotomaki923 takumina0116 remi_hirano keita03131117 chuntadanari britneyspears konotarogomame kikurin1004 miyanomamoru_pr 112syu kurobeteruaki09 kotarara1226 okamoto_taro_bt kobayu1023 astro_satoshi matayoshi0 daikichi22abe yuukimutou jockyyyy hina_0_8_2 ty36185 ayataka419 teruki826 harulife26 arinacchi tomiyama1226 tanakarie sanpehi sugitayuichi88 chiakiki_ito morningmusumemg shunta526 sho27sho borisheavyrocks nakashima_mika_ hiroki337 yasunorimitsuda yukiboo13 haragen24 i_shintaro kanda0914 tomoyawakahara akimotooo726 chiakikuriyama_ enashibs ta_ku0618 sayaka23isoyama uematsunobuo lucky_summer_ michinara3 suguruno1 fumybeppu jokanazawa aaa_staff tsutsuiyasutaka 14which earthquake_jp hojo_official satoshiishii mikitty_staff naokiwako nakata_cro d1sk61316 shunpei011710 n_o_m_u_r_a kouki__17 kawasenaomi dr_nakamats akie_official keeeeeiya kinggnu_jp maaya_ids goke_yuta shinji_mikami a__ryotaro mk22ymn taylorswift13 tetsuo14 kojishu27 fever_19 akane_gucchi66 igawa_yusuke sushitrash aoringohuzin fansite_staff yoshi2266 katsumi_yusa mebinuma junkotakeuchi45 hanryustar kazurobo29 mitttsumaru hamster10lefty tyjtkk 1104tetsu tsurumaki_kento yamachanoha ryo_nagai_12 akiton0501 shuntarot ninagawamika daisakuikeda_of miyaaa0825pink kuni32kun sakonyamamoto ku_ni_t t22ksoccer mitsukisaito ryohirakawa shuuty_ss yea0516 rey10tatsuya ko__matsubara onoskcr inosenaoki hriennatroi satosatomi58 tky_0206 kakitayuki37 emiryun rikkyo_rampo yoshitaka_kitao n28ami k22u yutomisao akira5423 yuuuma1555 shuto_machino to_tetsuya kiyo_saiore nicole_m09 soneck5jsp a_toyosaki_yoda yotake_19 infinity_rjp romiansaran k15189312431y suadd shinsuken juntamano1 meinagano_staff ckay26 d_matsuoka_41 kiyo9487 karaage_mayu mcz517_official m_daizen_1020 takahiro_6666 yu_suzuki_jp nagataka1014 1911ta niziu__official voice_nohara nahokawasumi_9 keita_ed _kazushi_10 aifukuhara1101 radwimps gatchman666 sharkaya koyayuruki25 hashiokadaiki fuki_0710 ananan6161 okuinho wataru0209 takekazunoko0 super_tomochika shoko55mmts shota_aoki10 keinishikori sora_haruyasumi 013021 jun_0411 tanukitikun50 sgss18 match_no3 suzukinorio0214 masunald yammaada10 darumasaki zakiyamagoryo9 onoderashiho exile_staff debuo0528 takuyawada22 soma270225 33kiji amisukeshigom kamui_kobayashi reihiguchi0128 goyahiro1313 kurumaya0405 moeka1207 kappa923 nkymyt aki_hoshide direngrey_jp shinjinakano24 aokimisako naoko_mori fion0806 akito12161 uenozoogardens hozumieri s_horizon_info s_star508 katyperry achato_5574 t_ttaattuu nakasonehirofu3 toshiki0645 nm_nanaparty mariko_dayo kei_yamaguchi_ 84ta_yu ashitaka_eva angerme_amerika harryken311 tmmh0130 shigeruishiba yousuck2020 tomo19900629 dohuzu y_erina17 yamadanobuhisa6 aki418challenge thashiratani rikkun05 airimania ayu_19980408 tanamina09 miya040115 keita13suzuki keikomatsui hideonakata s_bellmare8 abebra takuookubo21 naaaana777 hiro_hiraoka ryo6yama hentaimimura r100206 trch19 namidai0402 shibasaki26 mai_k_staff sogoooood_34 yokotaro wataseyuu_ th1_official maroyonebayashi babymetal_japan atsuto_mobile akiootsuka 29ryosuke hiroki___ito chaji30 tanakahideo006 anzaikazuki 910consa ta1121kuya tokurasaurus tokuiyoshimi to_toshimitsu m_pokorin mnymh22 yayuyo8 onodofficial kamiyu0424 htjfki7 shota_koide dohayato komandofochiken gambakosei s18kenji yohei_toyoda_ asano_inio koken0403 e11chi30 tmr15 yusuke_tasaka daigonishi22 tomo17hiro hayashi09615064 matsuyoshi1423 goto_michi727 not_hachi skyh47 aichan_nel i_amtachiharuka yaaaman34 onishi_takuya kaoru_mitoma honjotasuku yuking1125 takuya_kida0823 ppp0609 rukithegazette narumisoccer73 hosodamamoru ryo_miyaichi_ genshoji03 onima_7 1125yama keichinen 10132525yuta 1022nishimura megumi_ogata takumahidaka jypetwice js_eb_hn k_hinataaa forzayasu m_kumagai akihiroun noriaki_mrak crossfaithjapan funa_8 tatsu23440 sanga10shimpei 39saku_chan edanoyukio0531 takashipom kunori mggyy aquatimezstaff kensato16 gn2kr tiramisu11 okada_katsuya 0805mai mihotakagi_ss moriax291 shinkoyamada ozawa_jimusho azukidaaa 2ncho syogoshiozawa anemoneeze sugawitter tomarin0326 kalafina_staff shibakoya_yu keisuke_0728 k46293219 akitokawamoto flow_official tatsuya_choco mesfuerzo tashiro_yuzo kingjames takuzou22 fifi_egypt k_oyama0507 unasuke92 yutohorigome asuna0423 hiro6_m ugadybarikata3 yoshinari50 tanabe1969 tanigaki_s yyyoshiaaaki18 risa1020rr h_harasawa taku_takeuchi un4v5s8bgsvk9xp j_koizumi_japan xjapanofficial rn4koto miuraharuma_jp yamasekoji0922 chari_12_21 amano_akira_ taka4848mina kitaronetwork maronaaron0225 bakens77 sakurauchi_5 nobori_2 chicaumino kmiyoshi26 kobayashiyuzo13 y_sadamoto tadaoandoarcht takayanagiissei to_zawakun kyamikun tubuyakisayumin 2jiro2 dai19900115 kojimorisaki77 zumiogawa uverworld_dr2 marukarichan11 taromatsumura ayumub tomori_kusunoki sh0g0715 kengokitazume koheikawata1 maybe10_ wasako1131 mori_spsk mero1129 m1k1_ando aniki_z asahimasuyama hiro_mizushima konmari_co hanazawa_staff mr0831 hiro11orih daigo19780408 hiranokohta yoichiomar ssggwwrrr daiya61 8316happy kano9x nshinno taro_aso_ galneryusoffic2 hikaru_naomoto amigyon kawamata_kengo amo_re_02 kyatapi_5 hmikitani yamaguchilouis yamada8229 kitaxeri s_s1225 1117196911 galaxyponta c_shindo amano719 12094991 princessnana73 yoko10_official taka8rie sakiko_1_ikeda 14_kenta_kano versailles_p_q kairi_official seiji_juju yohei04fukumoto nino_honmono koji97130 nozomi_o11 nanao1028 horieyui_staff 33roasso yukari_tamura yukinakamura64 atsuki7soccer shusaku_1 shunsuke_ando21 no20ri haritomo0627 mrt_510 assano124 horikoshiko un1982 llllllllaalllll akirayamaoka kenji_arai nagasawamg shutoyamamoto16 cristiano kurihara_yuzo asataku29 taira13 mizuuchitakeshi junyaosaki2525 komatsubara_m jun_aoyama1988 kisho_yano_ rinkoxoxox ntakaharu rui_8mura sakura_ando yoshimuto18 hirotaka_mita boakwon suzukizion mr33mufy naotokan mwv7lxoao9enw97 hachialonso haru19881128 hiroki15mn moriya_kentaro rihanna atushiizaatu110 daiya_seto risako_1121 akimi20bara gekidanhitori takayuki_32 naomiosaka makotoyukimura atsuko_100 gehuw7ol9krwjhq rokutan_yuji go5jpn hidekikamiya_x bts_twt takiinoue hinata_1509 nakadai84 gou_____33 dento_to_souzo c9bmrbyfcpfaq5e okuno_gamba hiro_mashima aimer_and_staff mackenyu1116 tsujitail ore825 channelssaya ichise0804 makihorikita6 jlfcikeda h_ototake morihirotokyo tamedahirotaka tarodaniel93 zonotelli avatar1121 jinnai_tomonori annatsuchiya_ hanadayo0903 iru1408 nishio5016 midiplex cazi21_mr12 umebachi68 kohki_k8 jinz8710 yuji_ide koyakoya0416 ternp atoyuto_7 u_and_you 123_tomn nabeyan_23 ban11_mr12 super_32x moriwaki46ryota seikekiko yansoccer0420 yoshida_kyodai kenichi_kaga50 nunobetakanori muccofficial daishi73 saku6saku6 morimototaka9 spdfmg ecoyuri ryota_nagaki kitanotakashi45 dai_dream_0118 shion303030 billgates hakuhosho69 itoujky tsuchiyatao_fc 10cmd29 daichihayashi16 matsu_dice ryohei_h11 masakazukatsura takuya_suzumura mizunumakota graybil0810 teruki07301998 shuhei47 yoasobi_staff hayaosfbc shun_nagasawa cseiya10 hifumi110 rei_hirakawa nozomi_ssk0208 haginokosuke eijir0711 hatsuseryo tsunkuboy kosukenakamachi jimmyfallon shinobu63no_1 kojimurofushi iijikantai lenafujii ganbareina11 morigekun3 kikudai0412 wweasuka daichi55 so_so_2 c517partidaf 2026honoka aaaaai0110 kenakamatsu ystk_yrk doasinfinity929 astro_kimiya minobenaohiko nakata_dot_net torikoooooo f_junjun_music kazuyo_k ryoko_staff dfrf44a4 ikuta_erina0707 fujio_shota blueandredking shionhonma kk260796 yui_yoko1208 hassi37 hide_tani07 shinji_sid hashimoto_seiko wyasuto0611 dokoji12 rinasatoh kitamakochance tagawa_1999 toshiyafujita28 soccer_go mizuki_4_hamada elt_staff ayana_take k0ta14 mieko_kawakami yukachiofficial kyonpei11zwe oshii_mamoru takuya____ official_joeh asuchelerno dekamori20 barackobama mhayashibara_pr izzu9 ryoheimichi urasawa_naoki sono0203 kokiarita sio125 shin__444 tatsuma0609 ryotakj m_jun_staff sasakitoshinao kishida230 10matsu10matsu d_sugimoto21 kskgroup2017 shimo_reysol5 riki_matsuda10 14genki kshinzoreds30 shokichi_927 uesaka_official astro_wakata taisuke19890719 hashimoto_lo ataruesaka hiromispark gen_senden koikeryuta0829 haruya1226 astro_naoko kesuidawagayami masatouchishiba shogo_5269 worldjapan inoha19 namatahara yanshi2139 cyryy11 nakabayashi34 chibakazuhiko ttm0019 ryoya_ogawa ban_h18 fumiko_orikasa i7b_mami y_kota10 muratomo9 kitajimakosuke gakushibasaki_ ellendegeneres bros_1991 katokohei1 nomura60kg ytamura1207 hiranokai4521 junjiitofficial 110ryutaro daitojimari y_banana pla_staff koikejunki7 readingradio 2024noda staff_aoi isaoyama mai__nakahara akito42637507 atomini98 yuikanno sindyeye gaaasuuu09 magroooooon ayumucrz jamproject_0717 qrukq4c0b83fta1 teamuehara tada_daisuke matsu112125 h1r0_0705 satojima_x fujifuji0001 perfumeofficial shin_nago k_kameofficial moteging maimiyajima_ goshiokubo sawano_nzk okazakihanawo sancon28yoncon arashota34 bkame26 moeno8 kaina_yoshio doiyoshiharu okazakiofficial gjamdjpi nozawatakuya008 kazuma0810 saya_sao11 nakata_ichizo kozu_kazu nishikawaj221 shigeo0128 bee18_official kaishu_372725 mizuki19970508 shunito24 obata_ten vegalta_hirase ruriko_kojima ohashi_masahiro rihito_yamamoto aguri1960 mitsuru0106 hidetoshi_wakui shuichimase ryota_doi orangerangenow mayayoshida3 yokoono sotaro0318 kin__921 futagawa0010 justinbieber kengo19801031 nobchidori sakai_go1123 tite_official sugenotakanori matsureicheru achu501k 30xtk hamryu hikasayokosp yoshinoo3 koki_saito_1143 ake64 lespros_nounen mslpn5xiejmc2ho shimmoooo kasumistaff asako1970 icf83 199009081182 blackpink shootkohno gomesssuuu orukantakayama pokkii238 to_yumemarucas uetoayajapan masatokudo9 kengo_ishii11 hjofuku keijisuzuki594 takaichi_sanae yusukeminagawa eri_tosaka0830 sota10vent di19892 hiroakiokuno okamotolynn hirox246 keigonumata kazusoccer0322 miyuki0602_s kushi0212 watanabe_naomi chikashi_masuda katano4_jp tonji5 takumi_106 tomo_coco73 narusho51_10 h_723 seto_a_official rumicworld1010 iizukamayumi_os kazuki_info koikekazuo junya18tanaka _kanya_10 ucchi30 mayu012711 naoto_ex_3jsb_ sao_sao53 moririyo natsumitsunoda yokotanhi agr_0110 giant_babyparu shinjirokoiz shinkaimakoto shota33sakaki ozwspw 1110kazunari hanae0626 hi_five21 zono23 amano_vrproject abeshinzo 01096taku 386miyamura tm0414no5 biobiuj6rbxy1dv tsubasa8y 16champion1 hiroshiibusuki 0730_nami horinouchi20 nagasaman1216 1098daiki mutty_922 yutotakeoka17 fukushi_staff aki1008hiro rytosle2 r19kozawa yosukekun08 mari_navi jigaku51211 aaa001utan tanakayoko20 jun_bangking524 rimbaud1020 hatoofficial rolaworld rikamasuya hiroriku22 jworld0627 gonchan20 rikenyamamoto hayaaaaam 3552101010 toto19871005 ddlovato ryuichisakamoto kanaitakashi13 611football naragekijyo_oka higashi_kokuba 4_daisukesuzuki tokyo_hg 5consa rica_matsumoto3 s_hakase tomohisanine torushome coldrain_jp kura23kura atsushitsk yukiotsu23 adouuuu194507 ta_ku_ma_1213 oneokrock_japan moshsun45 27matsuken27 tsuyoshi4w koheisimizu27 ohashi7270 yui_staff satomasahisa masason astro_kanai takashi73784537 shakira okubonbon13 auuo kishinobuo bakarhythm ruzzju kodakuminet k_iwase yohei_takaoka41 tm_0424 takumasatoracer koji_1_homma 9osaru higashinodesu gakutsanfre kougogo1270 souichiro1222 musatoro genki011216 heartlove43 shibamuranaoya kamikawa_yoko seikintv kosuke444 tozawaakira crzsota10 kyogo_furuhashi susumu_fujita asano_tadanobu south0018 6mwpzfz5rnz64td kento0416 nogizaka46 kotochawanmoon katsuobushi02 takeda25hide masushima05 okamotoguppy sachiro_t shimofutball guemkgypas5vnoz inukaitomoya y26y9y kozue_ando jinizumisawa shunsukemito kitoochan shimizuhiroyasu takuyajinno kazamayahiro 1002ryoma 1010niwa _kayanomi sanfrecce_0728 kitaji9 yamanishi_toshi danito1975 mochireo1068 akahoshitakafu1 nanimorimori yugo30 varenti41 anno_moyoco evolfut20 9taniguchi retokani lisa_olive account_kkojima yoichiro0103 bakatonoshimura ayase_0404 ryota6210 kaaeden83 nexdes_victor kenjigotoip kikoxxx waka19890724 kinkikids_721 aripei2304 sktk10 soccer1076 aki_wismalu ryosuke_irie yoshi18nakano kanayanofficial sato_yuya23 sora_sakurai hoshiharakenta motokiohmori maayauchida glay_official ipad_naohisa selenagomez morsista44 ne0305 tsuda hkoreeda sayakamurata rie_k_0530 yujitkhs yuichi_komano_ han_meg_han t_masahiro18 akarifujinami naoko_kyoani edokko_dey km29soccer wtbakt shu_hiramatsu kazuyan_08 yujiono14 kawahara_kazu sbkai29 sosotakei yutonagatomo5 kojima_hideo lmc_staff ai_otsuka99 socceryu7 sagantos24 nasudaisuke02 kobayashiyu2411 takayuki8seto hiro19860317 yuki12137 jtimberlake bmyoshida portega09 crz_kakeru ota324 syouhei25 jfa_shota8 genki39o misakidoitennis tamukenchaaaaa miyagi_mai 87kanon oooobuuuu kenichiromogi yta14 suzukitoichi nadeshikoqueen seki0908 francocohawaii8 uret11 buchi_mana _maaayo23 ikutalilas hsmtd_0807 lunaseaofficial ryouhei0518',
+ 'nintendoamerica hondajp nitoriofficial nhk_pr nhk_news jal_official_jp francfranc_web usj_official toysrus_jp konami573ch hanshintigersjp swallowspr seganewsnavi reutersjapan flyteamnews ivoce voguejp ramenwalker betsumaganews 4gamernews comiketofficial rocketnews24 the_japan_news tdr_pr redsofficial googlejapan louisvuitton_jp t_features hawks_official gucci_jp sanrio_news fdma_japan cocacolajapan gap_jp oricon moussyofficial capcom_mhb nico_nico_info atcosmenet tbsnewsdig sushiro_pr bdff_official yahoonewstopics jfa_nadeshiko tgcnews jins_pr loveplusproject fctokyoofficial pokemon_cojp pawapuro_pro thankyoumart annasui_japan octopath_pr doraemonchannel netflixjp sankei_news lions_official utapri_official amazonjp dq_pr pad_sexy toyota_pr pokemon_movie gmobb_pr zeldaofficialjp xbox_jp wacoal_news japantimes bloombergjapan tbs_pr bnei876 dragonsofficial spotifyjp pokken_official akahata_pr evangelion_co daitogiken_jp xcorpjp youtubejapan gizmodojapan news_pia animateinfo mainichijpnews walkerplus_news nhkso_tokyo nhk_kabun nhk_n_sp nhk_kouhaku nhk_seikatsu toeikotsu calbee_jp tamiyainc nikkansports nissanjp nba nikon_chan subwayjp suntory akiko_lawson kantei rijingzhongwen famitsu mhlwitter udonmarugame asahibeer_jp tv_aichi tirol_jp tocho_koho plazastyle nihonfalcom chugokushimbun yoshinoyagyudon osaka_tabilog sukiya_jp beams_jp modelpress j_league morinaga_angel nittele_ntv kirin_brewery rakutenjp jfa xbox ministop_fan webmoney_info mainichi biccamerae nintendo google mutenkurasushi atlus_jp muji_net',
  'tokino_sora shirakamifubuki sakuramiko35 usadapekora houshoumarine ookamimio inugamikorone nekomataokayu suisei_hosimati robocosan oozorasubaru himemoriluna tsunomakiwatame ninomaeinanis takanashikiara moricalliope GawrGura MitoTsukino Kanae_2434 Vamp_Kuzu 1000000lome saku_sasaki Lize_Helesta higuchikaede yuzukichococh'
 ];
 // Names from withdrawn posts must also disappear from saved match snapshots.
@@ -37,9 +37,109 @@ function listIds(ids){
  requireX(Array.isArray(ids)&&ids.length<=500&&ids.every(xHandle),'IDを確認してね（最大500人）')
  const set=[...new Set(ids.map(h=>h.toLowerCase()))];requireX(set.length>=2,'異なる公開IDを2人以上登録してね');return set
 }
-async function candidates(c,p){
- if(c===1||c===2||c===3)return xRows([...new Set(curated[c].split(' ').concat(c===2?SAMPLE.map(x=>x.handle):[]))]);
- if(c===4)return xRows(shuffle(CAST.map(a=>a[0])).slice(0,90));
+// The negative source namespace is reserved for versioned public directory pages.
+// Wikidata P2002 is only a candidate. Recheck the public profile at draw time.
+const poolsByTopic=[
+ [1,'P106','Q33999'],[2,'P31','Q4830453'],[3,'P5797',null],[4,'P106','Q17125263'],
+ [1,'P106','Q177220'],[2,'P31','Q783794'],[3,'P106','Q17125263'],[4,'P106','Q33999'],
+ [1,'P106','Q937857'],[2,'P31','Q43229'],[3,'P12229',null],[4,'P106','Q177220'],
+ [0,'P27','Q17'],[2,'P31','Q3918'],[2,'P31','Q476028'],[1,'P106','Q10800557'],
+ ...['jp','tw'].flatMap(region=>Array.from({length:16},(_,i)=>[3,'virtual',region+'/'+i.toString(16).padStart(2,'0')]))
+
+]
+const directoryBase=c=>c===0?[]:c===4?CAST.map(v=>v[0]):curated[c].split(' ').concat(c===2?SAMPLE.map(x=>x.handle):[])
+const cleanIDs=rows=>[...new Set(rows.filter(xHandle).map(h=>h.toLowerCase()))]
+const directoryMemo=new Map()
+async function directory(db,c){
+ const old=directoryMemo.get(c);
+ if(old?.until>Date.now())return old.ids;
+ const ids=directoryBase(c)
+ if(db){
+  const {results}=await db.prepare('SELECT members FROM lineup WHERE source=? AND part>=0').bind(-560-c).all()
+  for(const row of results){
+   const page=JSON.parse(row.members)
+   if(page.ids&&page.time>Date.now()-28*86400000)ids.push(...page.ids)
+  }
+ }
+ const unique=cleanIDs(ids)
+ if(db)directoryMemo.set(c,{ids:unique,until:Date.now()+30000})
+ return unique
+}
+let directoryCooldown=0
+async function refillDirectory(db){
+ const now=Date.now()
+ if(now<directoryCooldown)return false
+ const {results}=await db.prepare("SELECT part,json_extract(members,'$.next') AS expiry FROM lineup WHERE source BETWEEN -564 AND -560 AND part>=0").all()
+ const until=new Map(results.map(v=>[v.part,v.expiry]))
+ const todo=poolsByTopic.map((_,i)=>i).filter(i=>!(until.get(i)>now))
+ if(!todo.length){directoryCooldown=now+60000;return false}
+ // Serialize updates across Worker instances. Never wait for this during a draw.
+ const lock=await db.prepare("INSERT INTO lineup(source,part,members) VALUES(-560,-1,?) ON CONFLICT(source,part) DO UPDATE SET members=excluded.members WHERE CAST(members AS INTEGER)<?").bind(String(now+32000),now).run()
+ if(!lock.meta.changes)return Number((await db.prepare("SELECT members FROM lineup WHERE source=-560 AND part=-1").first())?.members)<now+33000
+ let backoff=1500
+ try{
+  for(const part of todo.slice(0,todo[0]>=16?5:3)){
+   const [c,prop,id]=poolsByTopic[part]
+   const query='SELECT ?h WHERE { ?s wdt:'+prop+' '+(id?'wd:'+id:'?channel')+' . ?s wdt:P2002 ?h . } LIMIT 16000'
+   const virtual=prop==='virtual'
+   const url=virtual?new URL('https://raw.githubusercontent.com/himyjan/yt-vsinger-singer-disover/main/data/channels/virtual/'+id+'.json'):new URL('https://query.wikidata.org/sparql')
+   if(!virtual)url.search=new URLSearchParams({query,format:'json'})
+   let ids=[],status=0
+   try{
+    const r=await fetch(url,{headers:{Accept:virtual?'application/json':'application/sparql-results+json','User-Agent':'XGachaDirectory/1.0 (https://github.com/mattya189/x-gacha)'},signal:AbortSignal.timeout(11500)})
+    status=r.status
+    if(r.ok){
+     const data=await r.json()
+     if(virtual){
+      // Read only handles associated with virtual performers, never description text.
+      const handles=data.channels.filter(x=>x.kind==='virtual'&&x.role==='vtuber').map(x=>x.externals?.twitter||x.platforms?.find(p=>p.platform==='x'||p.platform==='twitter')?.handle)
+      ids=cleanIDs(handles.filter(h=>typeof h==='string').map(h=>h.replace(/^@/,'')))
+     }else ids=cleanIDs(data.results.bindings.map(x=>x.h?.value))
+    }
+    if(status===429||status===403){backoff=Math.max(3600000,(+r.headers.get('Retry-After')||60)*1000);break}
+   }catch{}
+   console.log('directory',part,status,ids.length)
+   const next=now+(ids.length?7*86400000:1800000)
+   const page=JSON.stringify({time:now,next,ids})
+   await db.prepare("INSERT INTO lineup(source,part,members) VALUES(?,?,?) ON CONFLICT(source,part) DO UPDATE SET members=CASE WHEN ? THEN excluded.members ELSE json_set(members,'$.next',?) END").bind(-560-c,part,page,ids.length,next).run()
+   directoryMemo.delete(c)
+   if(Date.now()-now>11500)break
+  }
+ }finally{
+  await db.prepare("UPDATE lineup SET members=? WHERE source=-560 AND part=-1 AND members=?").bind(String(Date.now()+backoff),String(now+32000)).run()
+ }
+ return true
+}
+const lastSeen=(history,u)=>Math.max(history.lastIndexOf(u.handle.toLowerCase()),u.xid?history.lastIndexOf('#'+u.xid):-1)
+function diverse(rows,history,goal){
+ const byID=new Map()
+ for(const u of shuffle(rows))byID.set(u.xid?'#'+u.xid:u.handle.toLowerCase(),u)
+ const ranked=[...byID.values()].map(u=>({u,last:lastSeen(history,u)})).sort((a,b)=>a.last-b.last)
+ const out=[]
+ while(out.length<goal&&ranked.length){
+  const pass=ranked.map(v=>v.u)
+  // Once a small category has been seen, randomize its oldest candidates.
+  if(ranked[0].last!==-1&&ranked.length>goal){
+   const size=Math.max(goal,Math.floor(pass.length/3))
+   pass.splice(0,size,...shuffle(pass.slice(0,size)))
+  }
+  out.push(...pass.slice(0,goal-out.length))
+  if(out.length<goal)ranked.splice(0,ranked.length,...shuffle(ranked))
+ }
+ return out
+}
+function sampleHandles(ids,n){
+ if(ids.length<=n)return ids
+ // Uniform sampling without replacement, bounded regardless of catalogue size.
+ const selected=new Set()
+ for(let i=ids.length-n;i<ids.length;i++){
+  const v=ids[Math.floor(Math.random()*(i+1))]
+  selected.add(selected.has(v)?ids[i]:v)
+ }
+ return [...selected]
+}
+async function candidates(c,p,db){
+ if(c>=1&&c<=4)return xRows(sampleHandles(await directory(db,c),192));
  if([5,6,7].includes(c))return xRows(listIds(p.ids));
  if(c===8){
  const rows=await Promise.all(shuffle(['話題','速報','すごい','好き','動画','かわいい','発表','ありがとう']).slice(0,4).map(t=>searchPage(t+' min_faves:1000',1)));
@@ -47,9 +147,14 @@ async function candidates(c,p){
  }
  if(c===9){const v=keywordInfo(p.word);requireX(v.valid,'キーワードは1〜5文字');return (await keywordWindow(v.word)).rows}
  const m=c===11?0:Number.isInteger(p.mode)&&p.mode>=0&&p.mode<50?p.mode:Math.floor(Math.random()*50);
- const w=await searchWindow(m);if(c===11&&!w.dynamic)return [];return w.rows
+ const w=await searchWindow(m);if(c===11&&!w.dynamic)return [];
+ if(c===0&&p.mode===-1&&db){
+  const extra=sampleHandles(await directory(db,0),Math.max(8,Math.floor(w.rows.length/6)));
+  return w.rows.concat(xRows(extra))
+ }
+ return w.rows
 }
-async function poolFetch(c,p,goal,blocked,history,ctx,warm=false){
+async function poolFetch(c,p,goal,blocked,history,ctx,warm=false,db=null){
  const {once}=requestJobs();
  const key=c+'|'+(c===0?p.mode:c===9?p.word:'');
  const shared=![5,6,7].includes(c),now=Date.now();
@@ -58,12 +163,27 @@ async function poolFetch(c,p,goal,blocked,history,ctx,warm=false){
   bucket={until:now+75000,ready:new Map(),todo:[]};
   if(shared){if(xPool.size>=80)xPool.delete(xPool.keys().next().value);xPool.set(key,bucket)}
  }
+ const seen=new Set(history);
+ const recent=u=>seen.has(u.handle.toLowerCase())||u.xid&&seen.has('#'+u.xid);
  const permitted=()=>[...bucket.ready.values()].filter(v=>!blocked.has(v.handle.toLowerCase()));
+ const deadline=Date.now()+22000;
  const replenish=async (amount,tries)=>{
- let i=0,deadline=Date.now()+22000;
+ let i=0;
  if(!bucket.todo.length){
-  let rows=await candidates(c,p);
-  bucket.todo=shuffle(rows).filter(r=>xHandle(r.handle)&&!blocked.has(r.handle.toLowerCase())&&!bucket.ready.has(r.handle.toLowerCase()))
+  const rows=await candidates(c,p,db);
+  const unique=new Map()
+  for(const r of rows){
+   if(!xHandle(r.handle))continue;
+   const h=r.handle.toLowerCase();
+   if(!blocked.has(h)&&!bucket.ready.has(h)&&!unique.has(h))unique.set(h,r)
+  }
+  bucket.todo=shuffle([...unique.values()])
+ }
+ // Pop unseen handles first, even on a newly started Worker.
+ if(history.length){
+  const old=[],fresh=[]
+  for(const r of bucket.todo)(recent(r)?old:fresh).push(r)
+  bucket.todo=old.concat(fresh)
  }
  async function runner(){
   while(bucket.todo.length&&bucket.ready.size<amount&&i++<tries&&Date.now()<deadline&&Date.now()>=pauseUntil){
@@ -72,7 +192,7 @@ async function poolFetch(c,p,goal,blocked,history,ctx,warm=false){
     const u=await once('profile:'+h,async()=>{
      let v=await lookup(h,r.postId||'');
      if(v?.retryLater&&pauseUntil<=Date.now()&&Date.now()<deadline){
-       for(let a=0;a<2&&v?.retryLater&&pauseUntil<=Date.now();a++){await waitMs(250*2**a+Math.random()*100);v=await lookup(h,r.postId||'')}
+       for(let a=0;a<2&&v?.retryLater&&pauseUntil<=Date.now()&&Date.now()+4000<deadline;a++){await waitMs(250*2**a+Math.random()*100);v=await lookup(h,r.postId||'')}
      }
      return v
     }).catch(()=>null);
@@ -86,19 +206,31 @@ async function poolFetch(c,p,goal,blocked,history,ctx,warm=false){
  await Promise.all(Array.from({length:min(4,amount)},runner))
  };
  const fill=replenish;
- if(warm){if(permitted().length<10)await fill(14,20);return []}
- let rows=permitted(),fresh=rows.filter(v=>!history.includes(v.handle.toLowerCase()));
- const need=shared?goal:2;
- if(rows.length<need||fresh.length<goal&&bucket.todo.length){
-  await fill(min(100,bucket.ready.size+max(goal,2)),20);
+ if(bucket.ready.size>=48){
+  for(const [k,v] of bucket.ready)if(recent(v)&&bucket.ready.size>24)bucket.ready.delete(k)
+ }
+ if(warm){
+  if(permitted().filter(v=>!recent(v)).length<10)await fill(Math.min(96,bucket.ready.size+14),c>=1&&c<=4?30:20)
+  if(c<=4)console.log('pool ready',c,permitted().length)
+  return []
+ }
+ let rows=permitted()
+ const need=shared?goal:Math.max(goal,2);
+ const available=()=>new Set(rows.filter(u=>!recent(u)).map(u=>u.xid||u.handle)).size
+ if(available()<need&&pauseUntil<=Date.now()){
+  // Rotate the working set instead of getting stuck at the first 100 profiles.
+  if(bucket.ready.size>=80){
+   for(const [k,v] of bucket.ready)if(recent(v)&&bucket.ready.size>24)bucket.ready.delete(k)
+  }
+  await fill(bucket.ready.size+Math.max(need-available(),2),20);
   rows=permitted()
  }
- if(shared&&rows.length<goal&&bucket.todo.length&&pauseUntil<=Date.now()){await fill(goal,12);rows=permitted()}
+ if(shared&&available()<goal&&bucket.todo.length&&pauseUntil<=Date.now()&&Date.now()<deadline&&bucket.todo.some(r=>!recent(r))){
+  await fill(bucket.ready.size+goal-available(),12);rows=permitted()
+ }
  if(shared&&ctx?.waitUntil&&bucket.ready.size<48&&bucket.todo.length&&pauseUntil<=Date.now())ctx.waitUntil(fill(bucket.ready.size+5,7).catch(()=>{}))
- if(rows.length<need)return [];
- // Small opt-in groups use replacement, never a guaranteed last uncollected account.
- if(!shared)return Array.from({length:goal},()=>pick(rows));
- return shuffle(rows).sort((a,b)=>history.lastIndexOf(a.handle.toLowerCase())-history.lastIndexOf(b.handle.toLowerCase())).slice(0,goal)
+ if(new Set(rows.map(u=>u.xid||u.handle)).size<(shared?goal:2))return [];
+ return diverse(rows,history,goal)
 }
 function issue(raw,cat,t){
  const seed=crypto.getRandomValues(new Uint32Array(1))[0],s=card(raw,t).seeds.map((n,i)=>n+statMix(seed+i));
@@ -136,8 +268,14 @@ async function xService(req,env,ctx){
   const {rows,more,pages,partial,root}=await requestGraph().graphRoster(p.cat,p.network,blocked,ctx,true);
   return {count:rows.length,more,pages,partial,xid:root.id}
  }
+ if(a==='directory'){
+  const more=await refillDirectory(db)
+  const counts=await Promise.all([0,1,2,3,4].map(async c=>(await directory(db,c)).filter(h=>!blocked.has(h)).length))
+  return {counts,more}
+ }
  if(a==='warm'){
-  if([0,1,2,3,4,8,9,11].includes(p.cat))await poolFetch(p.cat,p,10,blocked,[],null,true);
+  if(ctx?.waitUntil&&p.cat<=4)ctx.waitUntil(refillDirectory(db).catch(()=>{}));
+  if([0,1,2,3,4,8,9,11].includes(p.cat))await poolFetch(p.cat,p,10,blocked,JSON.parse(w.history),null,true,db);
   return {ready:true}
  }
  if(a==='checkDraw'){
@@ -176,15 +314,15 @@ async function xService(req,env,ctx){
    try{
     list=await requestGraph().drawNetwork(cat,p.network,n,blocked,recent,ctx)
    }catch(e){if(p.cat!==10||![400,422].includes(e.status))throw e;list=[]}
-  }else list=await poolFetch(cat,p,n,blocked,recent,ctx);
-  if(!list.length&&p.cat===10&&cat!==0&&pauseUntil<=Date.now()){cat=0;list=await poolFetch(0,p,n,blocked,recent,ctx)}
+  }else list=await poolFetch(cat,p,n,blocked,recent,ctx,false,db);
+  if(!list.length&&p.cat===10&&cat!==0&&pauseUntil<=Date.now()){cat=0;list=await poolFetch(0,p,n,blocked,recent,ctx,false,db)}
   requireX(list.length===n,pauseUntil>Date.now()?'取得先の回数制限中。約'+Math.ceil((pauseUntil-Date.now())/1000)+'秒後に再試行してね。':'公開プロフィールを必要人数分確認できませんでした。条件を変えるか時間をおいて再試行してね。',422);
   const items=list.map(v=>({...issue(v,cat,now),category:p.cat})),edge=price||fate?w.edge:max(now,w.edge)+60000*n;
   const result={items,price,fate:!!fate,op,...(fate?{fateDate:day}:{})},ranked=w.coins>=price;
   if(!ranked)requireX(p.legacy===true,'登録済みコインが足りません');
   if(!ranked)for(const u of items){delete u.cid;u.localOnly=true}
   const cond=' WHERE EXISTS (SELECT 1 FROM xwallet WHERE owner=? AND lastop=?)',drawLock=xID();
-  const batch=[q('UPDATE xwallet SET rev=rev+1,edge=?,coins=coins-?,history=?,lastop=? WHERE owner=? AND rev=? AND NOT EXISTS (SELECT 1 FROM xreceipt WHERE owner=? AND op IN (?,?))',edge,ranked?price:0,JSON.stringify(recent.concat(list.map(u=>u.handle.toLowerCase())).slice(-100)),drawLock,owner,w.rev,owner,op,'stop:'+p.op),
+  const batch=[q('UPDATE xwallet SET rev=rev+1,edge=?,coins=coins-?,history=?,lastop=? WHERE owner=? AND rev=? AND NOT EXISTS (SELECT 1 FROM xreceipt WHERE owner=? AND op IN (?,?))',edge,ranked?price:0,JSON.stringify(recent.concat(list.flatMap(u=>[u.handle.toLowerCase(),u.xid?'#'+u.xid:'-'])).slice(-1000)),drawLock,owner,w.rev,owner,op,'stop:'+p.op),
    q('INSERT OR IGNORE INTO xreceipt SELECT ?,?,?,?'+cond,owner,op,now,JSON.stringify(result),owner,drawLock)];
   if(ranked)for(const u of items){
     const {phrases,pendingTitles,...raw}=u;

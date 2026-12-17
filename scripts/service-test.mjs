@@ -176,3 +176,37 @@ assert.equal((await face('id=fixture1')).status,404)
 assert.equal((await face('id=a&p=https://other.test')).status,400)
 assert.equal((await face('id=a/b')).status,400)
 console.log('Avatar lookup, size fallback, cache, stale URLs and exclusions OK')
+// Exercise the real directory, history and receipt paths against an isolated DB.
+// Transport fixtures never enter the deployed Worker.
+const dirs=localDB(),testToken=token('d')
+const testCall=async p=>{
+ const resp=await app.fetch(new Request('https://test/api/x',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...p,token:testToken})}),{DB:dirs})
+ const value=await resp.json();assert.equal(resp.status,200,value.error);return value
+}
+global.fetch=async input=>{
+ const url=new URL(input)
+ if(url.hostname==='query.wikidata.org'){
+  const q=url.searchParams.get('query')
+  return Response.json({results:{bindings:Array.from({length:10500},(_,i)=>({h:{value:'fixture'+i}}))}})
+ }
+ if(url.hostname==='raw.githubusercontent.com')return Response.json({channels:[{kind:'virtual',role:'vtuber',externals:{twitter:'fixtureV'}}]})
+ assert.equal(url.hostname,'api.fxtwitter.com')
+ const h=url.pathname.split('/').pop()
+ return Response.json({user:{id:h,screen_name:h,name:h,followers:20000,following:5,tweets:5,joined:'2019-01-01'}})
+}
+for(let i=0;i<16;i++){time+=60000;if(!(await testCall({a:'directory'})).more)break}
+const counts=(await testCall({a:'directory'})).counts
+assert(counts.every(x=>x>=10500))
+for(const cat of [1,2,3,4]){
+ const last=[]
+ for(let turn=0;turn<60;turn++){
+  time+=600001
+  const result=await testCall({a:'draw',op:id(),cat,n:10})
+  for(const row of result.items){
+   assert(!last.slice(-500).includes(row.handle),row.handle)
+   last.push(row.handle)
+  }
+ }
+ assert.equal(last.length,600)
+ console.log('Category',cat,'600 cards, no repeat within 500')
+}

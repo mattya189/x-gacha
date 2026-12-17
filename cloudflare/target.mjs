@@ -13,6 +13,7 @@ async function move63(env){
  let state
  try{state=await db.prepare('SELECT * FROM cf_move WHERE id=1').first()}catch{}
  if(!state)return setup63(db)
+ if(state.phase==='final')env={...env,COPY_PHASE:'final'}
  if(state.phase==='live'){
   const blocked=new Set((await db.prepare('SELECT handle FROM xhide').all()).results.map(r=>r.handle))
   return titleDrain63(db,blocked,[])
@@ -33,7 +34,10 @@ async function move63(env){
  const claim=await db.prepare("UPDATE cf_move SET nonce=?,expiry=? WHERE id=1 AND phase=? AND idx=? AND cursor=? AND expiry<?").bind(nonce,Date.now()+90000,state.phase,state.idx,state.cursor,Date.now()).run()
  if(!claim.meta.changes)return
  const response=await fetch(source63+'/migration/read',{method:'POST',redirect:'error',headers:{'content-type':'application/json'},body:JSON.stringify({nonce,table,after:state.cursor,phase:state.phase})})
- if(!response.ok)throw Error('Source unavailable '+response.status)
+ if(!response.ok){
+  await db.prepare("UPDATE cf_move SET expiry=0,nonce='' WHERE id=1 AND nonce=?").bind(nonce).run()
+  throw Error('Source unavailable '+response.status)
+ }
  const {rows,last}=await response.json()
  if(!Array.isArray(rows)||typeof last!=='boolean'||!last&&!rows.length)throw Error('Invalid migration page')
  const stmts=[],columns=(await db.prepare('PRAGMA table_info('+table+')').all()).results.map(r=>r.name)
@@ -59,16 +63,16 @@ async function move63(env){
  await db.prepare("UPDATE cf_move SET phase=?,idx=?,cursor=?,nonce='',expiry=0 WHERE id=1 AND nonce=?").bind(phase,idx,last?0:cursor,nonce).run()
 }
 export default {
- async scheduled(event,env,ctx){ctx.waitUntil(move63(env))},
+ async scheduled(event,env,ctx){ctx.waitUntil(move63({COPY_PHASE:'seed',...env}))},
  async fetch(req,env,ctx){
-  const path=new URL(req.url).pathname,db=env.DB
+  env={COPY_PHASE:'seed',...env};const path=new URL(req.url).pathname,db=env.DB
   if(path==='/migration/verify'&&req.method==='POST'){
    const {nonce,table,after,phase}=await req.json()
    const row=await db.prepare("SELECT idx FROM cf_move WHERE id=1 AND phase=? AND cursor=? AND nonce=? AND expiry>?").bind(phase,after,nonce,Date.now()).first()
    return plain63(row&&cfTables[row.idx]===table?'ok':'no',row&&cfTables[row.idx]===table?200:403)
   }
   let stage;try{stage=await db.prepare('SELECT phase,idx,cursor,expiry FROM cf_move WHERE id=1').first()}catch{}
-  if(path==='/migration/status')return Response.json({phase:stage?.phase||'initializing',step:stage?.idx||0,total:cfTables.length,offset:stage?.cursor||0,waiting:stage?.expiry>Date.now()},{headers:{'Cache-Control':'no-store'}})
+  if(path==='/migration/status'&&stage?.phase!=='live')return Response.json({phase:stage?.phase||'initializing',step:stage?.idx||0,total:cfTables.length,offset:stage?.cursor||0,waiting:stage?.expiry>Date.now()},{headers:{'Cache-Control':'no-store'}})
   if(path==='/migration/step'&&req.method==='POST'&&req.headers.get('Origin')===new URL(req.url).origin&&req.headers.get('X-Transfer')==='advance'&&stage?.phase!=='live'){
    if(!['seed','final'].includes(env.COPY_PHASE))return plain63('not enabled',409)
    try{await move63(env);return plain63('ok')}catch(e){return plain63(String(e.message).match(/^Source unavailable [0-9]+$/)?.[0]||'Sync paused',503)}

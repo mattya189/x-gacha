@@ -87,6 +87,14 @@ const u=pair.items[0],material=pair.items.slice(1).find(t=>t.handle===u.handle);
 if(material){await ask('a','enhance',{id:u.cid,material:material.cid});await ask('a','reroll',{id:u.cid,slot:0});await ask('a','reroll',{id:u.cid,slot:0},400)}
 await ask('a','discard',{id:ids[0]});await ask('a','challenge',{ids},403);
 await ask('a','restoreCard',{id:ids[0]});await ask('a','challenge',{ids});
+const named=await ask('a','names',{id:ids[0]});
+await ask('b','names',{id:ids[0]},403);
+const pid=named.titles[0]?.id;
+assert(pid);if(pid){
+ const z=await ask('a','challenge',{ids});
+ await ask('c','admin',{secret:env.X_ADMIN,post:pid});
+ assert.equal((await ask('b','invite',{id:z.id})).cards[0].moveset[0][1],'')
+}
 await ask('a','optout',{handle:'fixture1'});await draw('a',{cat:5,ids:['fixture1','fixture2'],coins:true},422);
 console.log('Ownership, growth, replay, opt-out, invitation, weekly, draft, votes OK');
 time+=8*86400000;
@@ -111,7 +119,7 @@ for(const n of [1,10]){
  time+=600000;g.data.edge=0;
  const prev=g.data.draws,t=performance.now();await g.drawX(n);
  times.push(Math.round(performance.now()-t));
- assert.equal(g.data.draws,prev+n);assert.equal(g.screen(),'result')
+ assert.equal(g.data.draws,prev+n);assert.equal(g.screen(),'result');assert(g.data.lastSpeedX[n][0]>=0)
  }
  console.log('UI to result, fixture latency 60 ms, '+n,times);
 }

@@ -13,6 +13,20 @@ const curated=[
  'NintendoAmerica HondaJP NitoriOfficial NHK_PR nhk_news JAL_Official_jp Francfranc_web USJ_Official toysrus_jp KONAMI573ch hanshintigersjp swallowspr seganewsnavi ReutersJapan FlyTeamNews iVoCE voguejp ramenwalker BETSUMAGAnews 4GamerNews comiketofficial RocketNews24 The_Japan_News TDR_PR REDSOFFICIAL GoogleJapan LouisVuitton_JP t_features HAWKS_official gucci_jp sanrio_news FDMA_JAPAN CocaColaJapan Gap_JP oricon moussyofficial CAPCOM_MHB nico_nico_info atcosmenet tbsnewsdig sushiro_pr BDFF_OFFICIAL YahooNewsTopics jfa_nadeshiko TGCnews JINS_PR loveplusproject fctokyoofficial Pokemon_cojp pawapuro_pro thankyoumart ANNASUI_japan OCTOPATH_PR doraemonChannel NetflixJP Sankei_news lions_official utapri_official AmazonJP DQ_PR pad_sexy TOYOTA_PR pokemon_movie GMOBB_PR ZeldaOfficialJP Xbox_JP Wacoal_News japantimes BloombergJapan tbs_pr bnei876 DragonsOfficial SpotifyJP pokken_official akahata_PR evangelion_co DAITOGIKEN_JP XcorpJP YouTubeJapan gizmodojapan news_pia animateinfo mainichijpnews walkerplus_news NHKSO_Tokyo NHK_PR nhk_kabun nhk_n_sp nhk_kouhaku NHK_seikatsu',
  'tokino_sora shirakamifubuki sakuramiko35 usadapekora houshoumarine ookamimio inugamikorone nekomataokayu suisei_hosimati robocosan oozorasubaru himemoriluna tsunomakiwatame ninomaeinanis takanashikiara moricalliope GawrGura MitoTsukino Kanae_2434 Vamp_Kuzu 1000000lome saku_sasaki Lize_Helesta higuchikaede yuzukichococh'
 ];
+// Names from withdrawn posts must also disappear from saved match snapshots.
+function redactX(payload,blocked){
+ if(!blocked.size||!payload)return payload;
+ const scrub=u=>{
+  if(!u||!u.handle)return;
+  if(u.titles)u.titles=u.titles.map(t=>blocked.has('post:'+t?.id)?null:t);
+  if(u.phrases)u.phrases=u.phrases.filter(t=>!blocked.has('post:'+t?.id));
+  if(u.postIds)u.postIds.forEach((id,i)=>{
+   if(id&&blocked.has('post:'+id)){u.moveset[i][1]='';u.postIds[i]=null}
+  })
+ };
+ for(const v of [payload,payload.fate,...(payload.rows||[])])for(const u of v?.cards||v?.items||[])scrub(u);
+ return payload
+}
 const xRows=ids=>ids.map(handle=>({handle}))
 function listIds(ids){
  requireX(Array.isArray(ids)&&ids.length<=500&&ids.every(xHandle),'IDを確認してね（最大500人）')
@@ -66,7 +80,7 @@ async function poolFetch(c,p,goal,blocked,history,ctx,warm=false){
  await Promise.all(Array.from({length:min(4,amount)},runner))
  };
  const fill=(n,m)=>shared?once('fill:'+key,()=>replenish(n,m)):replenish(n,m);
- if(warm){await fill(14,20);return []}
+ if(warm){if(permitted().length<10)await fill(14,20);return []}
  let rows=permitted(),fresh=rows.filter(v=>!history.includes(v.handle.toLowerCase()));
  const need=shared?goal:2;
  if(rows.length<need||fresh.length<goal&&bucket.todo.length){
@@ -91,7 +105,8 @@ function verified(raw,lv=0,mods=[],fair=false,plan={},unit={}){
  for(const [k,base] of Object.entries({hp:520,atk:98,def:89,int:105,spd:74})){
   v[k]=fair?round(.35*v[k]+.65*base):round(v[k]*(20+lv)/20)
  }
- return compactArena({...v,moveset,strategy:plan.strategy,ultimate:plan.ultimate,timing:plan.timing,priorities:unit.priorities,rulesAI:Array.isArray(unit.rulesAI)?unit.rulesAI.filter(Array.isArray):[]})
+ const result=compactArena({...v,moveset,strategy:plan.strategy,ultimate:plan.ultimate,timing:plan.timing,priorities:unit.priorities,rulesAI:Array.isArray(unit.rulesAI)?unit.rulesAI.filter(Array.isArray):[]});
+ result.postIds=moveset.map((m,i)=>!mods[i]?raw.titles?.[i]?.id||null:null);return result
 }
 async function xService(req,env,ctx){
  requireX(req.method==='POST'&&req.headers.get('Content-Type')?.includes('application/json'));
@@ -105,10 +120,10 @@ async function xService(req,env,ctx){
  let w=await wallet();
  if(!w){await run('INSERT OR IGNORE INTO xwallet(owner,edge,coins) VALUES(?,0,30)',owner);w=await wallet()}
  const readReceipt=async op=>JSON.parse((await one('SELECT payload FROM xreceipt WHERE owner=? AND op=?',owner,op))?.payload||'null');
- const self=()=>({edge:w.edge,now,day,wk,owner,hidden:[...blocked],proof:'XG-'+owner.slice(0,12),credit:w.coins});
+ const self=()=>({edge:w.edge,now,day,wk,owner,hidden:[...blocked].map(xHash),proof:'XG-'+owner.slice(0,12),credit:w.coins});
  if(a==='state'){
   const fate=await readReceipt('day'+day);
-  return {...self(),moderation:!!env.X_ADMIN,fate:fate&&visibleX(fate.items,blocked)?fate:null}
+  return redactX({...self(),moderation:!!env.X_ADMIN,fate:fate&&visibleX(fate.items,blocked)?fate:null},blocked)
  }
  if(a==='warm'){
   if([0,1,2,3,4,8,9,11].includes(p.cat))await poolFetch(p.cat,p,10,blocked,[],null,true);
@@ -116,8 +131,10 @@ async function xService(req,env,ctx){
  }
  if(a==='draw'){
   const {n,fate}=p;requireX(xKey(p.op)&&[1,10].includes(n)&&Number.isInteger(p.cat)&&p.cat>=0&&p.cat<12&&(!fate||n===1));
-  const op=fate?'day'+day:p.op;
-  const past=await readReceipt(op);if(past)return {...self(),...past};
+  const fateDate=fate&&p.fateDate===day-1&&now%86400000>=54000000&&now%86400000<54600000?p.fateDate:day;
+  const op=fate?'day'+fateDate:p.op;
+  const past=await readReceipt(op);if(past)return redactX({...self(),...past},blocked);
+  requireX(!fate||fateDate===day,'日付が変わりました。今日の運命を再度引いてね。');
   let cat=fate?0:p.cat,price=fate||!p.coins?0:n;
   if(cat===10){
    const options=[0,1,2,3,4,8,11];
@@ -137,23 +154,23 @@ async function xService(req,env,ctx){
   let list=await poolFetch(cat,p,n,blocked,recent,ctx);
   if(!list.length&&p.cat===10&&cat!==0&&pauseUntil<=Date.now()){cat=0;list=await poolFetch(0,p,n,blocked,recent,ctx)}
   requireX(list.length===n,pauseUntil>Date.now()?'取得先の回数制限中。約'+Math.ceil((pauseUntil-Date.now())/1000)+'秒後に再試行してね。':'公開プロフィールを必要人数分確認できませんでした。条件を変えるか時間をおいて再試行してね。',422);
-  const items=list.map(v=>issue(v,cat,now)),edge=price||fate?w.edge:max(now,w.edge)+60000*n;
-  const result={items,price,fate:!!fate,op},ranked=w.coins>=price;
+  const items=list.map(v=>({...issue(v,cat,now),category:p.cat})),edge=price||fate?w.edge:max(now,w.edge)+60000*n;
+  const result={items,price,fate:!!fate,op,...(fate?{fateDate:day}:{})},ranked=w.coins>=price;
   if(!ranked)requireX(p.legacy===true,'登録済みコインが足りません');
   if(!ranked)for(const u of items){delete u.cid;u.localOnly=true}
   const cond=' WHERE EXISTS (SELECT 1 FROM xwallet WHERE owner=? AND lastop=?)',drawLock=xID();
   const batch=[q('UPDATE xwallet SET rev=rev+1,edge=?,coins=coins-?,history=?,lastop=? WHERE owner=? AND rev=?',edge,ranked?price:0,JSON.stringify(recent.concat(list.map(u=>u.handle.toLowerCase())).slice(-100)),drawLock,owner,w.rev),
    q('INSERT OR IGNORE INTO xreceipt SELECT ?,?,?,?'+cond,owner,op,now,JSON.stringify(result),owner,drawLock)];
   if(ranked)for(const u of items){
-    const {phrases,pendingTitles,deepTitles,discoveryPost,...raw}=u;
+    const {phrases,pendingTitles,...raw}=u;
     batch.push(q('INSERT OR IGNORE INTO xcard(cid,owner,wk,handle,stats) SELECT ?,?,?,?,?'+cond,u.cid,owner,wk,u.handle.toLowerCase(),JSON.stringify(raw),owner,drawLock))
   }
   await db.batch(batch);w=await wallet();
   const settled=await readReceipt(op);requireX(settled,'別の抽選が先に完了しました。もう一度確認してね',409);
   if(ctx?.waitUntil)ctx.waitUntil(run("DELETE FROM xreceipt WHERE rowid IN (SELECT rowid FROM xreceipt WHERE at<? AND (length(op)=32 OR op LIKE 'day%') LIMIT 30)",now-86400000*3));
-  return {...self(),...settled}
+  return redactX({...self(),...settled},blocked)
  }
- return community({p,a,owner,now,day,wk,db,q,one,all,run,w,blocked,env,self,readReceipt})
+ return redactX(await community({p,a,owner,now,day,wk,db,q,one,all,run,w,blocked,env,self,readReceipt}),blocked)
 }
 
 function duelX(cards,seed,opt={}){
@@ -211,6 +228,7 @@ async function community({p,a,owner,now,day,wk,db,q,one,all,run,w,blocked,env,se
   requireX(env.X_ADMIN&&p.secret===env.X_ADMIN,'管理者の認証が必要です',403);
   if(xKey(id))await run('UPDATE xentry SET hidden=1 WHERE id=?',id);
   if(xHandle(h))await suppress();
+  if(/^\d{8,21}$/.test(p.post))await run('INSERT OR IGNORE INTO xhide VALUES(?,?)','post:'+p.post,now);
   return {reports:await all("SELECT id,payload,stamp FROM xentry WHERE kind='report' AND hidden=0 ORDER BY stamp DESC LIMIT 100")}
  }
  if(a==='report'){
@@ -220,18 +238,37 @@ async function community({p,a,owner,now,day,wk,db,q,one,all,run,w,blocked,env,se
   return insert('report',{h,id:xKey(id)?id:'',reason,post:/^\d{8,21}$/.test(p.post)?p.post:''})
  }
  if(a==='optout'){
-  await verify();await suppress();return {hidden:[...blocked,h]}
+  await verify();await suppress();return {hidden:[...blocked,h].map(xHash)}
+ }
+ if(a==='names'){
+  const v=await myCard(id),raw=v.raw,handle=v.handle,xid=raw.xid||'';
+  if(!raw.named){
+   const result=raw.deepTitles?await keywordTitles(handle,xid,raw.discoveryPost||''):await backgroundTitles(handle,xid);
+   const pool=new Map();
+   for(const t of [...(result?.titles||[]),...(result?.phrases||[]),...(raw.titles||[])]){
+    if(!t?.title||pool.has(t.title)||String(t.id)===raw.discoveryPost||unsafeText(t.title)||blocked.has('post:'+t.id))continue;
+    pool.set(t.title,t)
+   }
+   const names=[...pool.values()];
+   raw.titles=names.slice(0,6);raw.named=true;raw.phrases=names.slice(6,20);
+   await run('UPDATE xcard SET stats=? WHERE cid=? AND owner=? AND stats=?',JSON.stringify(raw),id,owner,v.stats)
+  }
+  const fresh=(await myCard(id)).raw;
+  return {titles:(fresh.titles||[]).filter(t=>t&&!blocked.has('post:'+t.id)),phrases:(fresh.phrases||[]).filter(t=>t&&!blocked.has('post:'+t.id))}
  }
  if(a==='audit'){
   requireX(Array.isArray(p.posts)&&p.posts.length<=6&&xHandle(h));
-  const removed=[];
+  const removed=p.posts.filter(v=>blocked.has('post:'+v));
   if(!blocked.has(h)){
    const profile=await reader(h,'')('');
    if(restricted(profile)||profile.user?.protected||profile.user?.id&&p.xid&&String(profile.user.id)!==String(p.xid))return {hide:true,removed};
    for(let i=0;i<p.posts.length&&pauseUntil<=Date.now();i+=2)await Promise.all(p.posts.slice(i,i+2).map(async v=>{
-    if(!/^\d{8,21}$/.test(v))return;
+    if(!/^\d{8,21}$/.test(v)||removed.includes(v))return;
     const t=await reader(h,v)('',true);
-    if(restricted(t)||t.http===404||t.tweet&&unsafeText(t.tweet.text))removed.push(v)
+    if(restricted(t)||t.http===404||t.tweet&&unsafeText(t.tweet.text)){
+     removed.push(v);
+     if(restricted(t)||t.tweet&&unsafeText(t.tweet.text)||t.http===404&&(await one('SELECT 1 FROM xcard WHERE owner=? AND handle=? AND instr(stats,?)>0 LIMIT 1',owner,h,'"id":"'+v+'"')))await run('INSERT OR IGNORE INTO xhide VALUES(?,?)','post:'+v,now)
+    }
    }))
   }
   return {hide:blocked.has(h),removed}

@@ -438,6 +438,7 @@ async function fillNames(card){
  let result;
  for(let attempt=0;attempt<2;attempt++){
    try{
+     if(card.cid&&!card.outOfSync){result=await apiX('names',{id:card.cid},33000);break}
      const r=await fetch('/api/titles?id='+encodeURIComponent(account(card))+'&xid='+encodeURIComponent(card.xid||'')+(card.deepTitles||card.discoveryPost?'&deep=1&exclude='+encodeURIComponent(card.discoveryPost||''):''),{signal:AbortSignal.timeout(33000),cache:'no-store'});
      if(r.ok){result=await r.json();break}
      if(r.status<500)break
@@ -445,10 +446,10 @@ async function fillNames(card){
    if(!attempt)await new Promise(resolve=>setTimeout(resolve,800))
  }
  const u=data.box[h];
- if(!u?.pendingTitles||account(u)!==account(card))return;
+ if(!u?.pendingTitles||u.masked||account(u)!==account(card))return;
  const slots=slotList(u),seen=new Set(slots.filter((a,i)=>u.edit?.[i]).map(a=>a.name)),ids=new Set(),choices=[];
  for(const t of [...(result?.titles||[]),...(result?.phrases||[]),...u.titles,...(u.phrases||[])]){
-   if(!t?.title||(u.discoveryPost&&u.discoveryPost===String(t.id))||seen.has(t.title)||ids.has(t.id))continue;
+   if(!t?.title||unsafeText(t.title)||xState.hidden?.includes(xHash('post:'+t.id))||(u.discoveryPost&&u.discoveryPost===String(t.id))||seen.has(t.title)||ids.has(t.id))continue;
    seen.add(t.title);ids.add(t.id);choices.push(t)
  }
  const titles=slots.map((a,i)=>u.edit?.[i]?null:choices.shift()||null);
@@ -1272,9 +1273,9 @@ function fight(animate=false){
  const group=(side)=>{
    const us=b.us.slice(side*4,side*4+4);
    const col=i=>'<div class="column"><h4>'+(i?'後衛':'前衛')+'</h4>'+us.slice(i,i+2).map(fighter).join('')+'</div>';
-   return '<section class="squad '+(side?'foe':'')+'"><div class="slabel"><b>'+(side?(b.opt.boss?'BOSS':b.opt.mode==='arena'?'RIVAL':'CPU'):'YOU')+'</b><span>'+us.filter(alive).length+' / '+us.length+'</span><small>BUZZ '+b.buzz[side]+'</small></div><div class="meter"><i style="width:'+b.buzz[side]+'%"></i></div><div class="lines">'+(us.length===1?fighter(us[0]):side?col(0)+col(2):col(2)+col(0))+'</div></section>'
+   return '<section class="squad '+(side?'foe':'')+'"><div class="slabel"><b>'+(b.opt.hostView?side?'YOU':'RIVAL':side?(b.opt.boss?'BOSS':b.opt.mode==='arena'||['friend','week'].includes(b.opt.source)?'RIVAL':'CPU'):'YOU')+'</b><span>'+us.filter(alive).length+' / '+us.length+'</span><small>BUZZ '+b.buzz[side]+'</small></div><div class="meter"><i style="width:'+b.buzz[side]+'%"></i></div><div class="lines">'+(us.length===1?fighter(us[0]):side?col(0)+col(2):col(2)+col(0))+'</div></section>'
  };
- const banner=done?'<strong class="outcome '+(b.comeback&&!b.result?'miracle':'')+'">'+[b.comeback?'逆転勝利！':'勝利！','敗北…','引き分け'][b.result]+'</strong>'+(b.coins?' ＋'+b.coins+' X':'')+(b.ticket?' ＋'+ticketNames[b.ticket-1]:'')+(b.reward?' ◆ +'+b.reward:'')+(b.opt.delta!=null?' '+(b.opt.delta>0?'+':'')+b.opt.delta+' pt':''):e?'<span>'+esc(b.us[e.i].name)+'</span><b>'+esc(e.name)+'</b>':'<b>バトル開始！</b>';
+ const banner=done?'<strong class="outcome '+(b.comeback&&!b.result?'miracle':'')+'">'+[b.comeback?'逆転勝利！':'勝利！','敗北…','引き分け'][b.opt.hostView&&b.result!==2?1-b.result:b.result]+'</strong>'+(b.coins?' ＋'+b.coins+' X':'')+(b.ticket?' ＋'+ticketNames[b.ticket-1]:'')+(b.reward?' ◆ +'+b.reward:'')+(b.opt.delta!=null?' '+(b.opt.delta>0?'+':'')+b.opt.delta+' pt':''):e?'<span>'+esc(b.us[e.i].name)+'</span><b>'+esc(e.name)+'</b>':'<b>バトル開始！</b>';
  const rareFlash=b.specials?.map(x=>'<strong class="rareFlash '+(x.eternal?'eternal':'radiant')+'">'+(x.eternal?'∞ ':'✦ ')+esc(x.name)+(x.eternal?' ・ '+x.effect:'')+'</strong>').join('')||'';
  const actions=done?btn('xShare:fight','共有','sub')+btn('finish','戻る','sub')+btn('report','分析','sub')+btn('rematch',['story','tower'].includes(b.opt.mode)?'次へ':['arena','replay'].includes(b.opt.mode)?'再生':'再戦','action yellow'):
  btn('pause',ico(b.paused?'play':'pause')+(b.paused?'再開':'一時停止'),'sub')+btn('speed','×'+data.speed,'sub speed')+btn('skip',ico('fast')+'結果へ','sub');
@@ -1371,6 +1372,9 @@ function act(code){
    if(b.opt.mode==='tower'&&b.result===null){clearTimeout(b.timer);battle=null;return cash()}
    clearTimeout(b.timer);battle=null;opp=[];
    if(b.opt.mode==='rareTrial'){go('home');book(bookTab);return}
+   if(b.opt.source==='draft'){go('battle');return act('xDraft')}
+   if(b.opt.source==='week'){go('battle');return act('xWeek')}
+   if(b.opt.source==='friend'){go('battle');return act('xFriends')}
    go('battle');return
  }
  if(k==='exit'){dialog(b.opt.mode==='tower'?'連勝を終了して精算する？':'バトルを終了する？','<div class="row">'+btn('close','続ける','sub')+btn('finish','終了する','sub')+'</div>');return}
@@ -1448,8 +1452,8 @@ async function apiX(a,props={},ms=28000){
  const value=await res.json();
  if(!res.ok||value.error)throw Object.assign(Error(value.error||'通信失敗'),{status:res.status});
  if(value.now){
-  xState={...xState,...value};networkTime=value.now-Date.now();data.edge=value.edge;
-  if(value.hidden)applyHides(value.hidden)
+  xState={...xState,...value};networkTime=value.now-Date.now();data.edge=max(data.edge||0,value.edge||0);
+  if(value.hidden?.length){applyHides(value.hidden);if(a==='state')save()}
  }
  return value
 }
@@ -1480,7 +1484,7 @@ async function drawX(n,fate=false,cat=data.cat,pay=false){
  if(pay&&data.coins<n)return inventory();
  const op=crypto.randomUUID().replaceAll('-','');
  playerToken();
- data.pendingX={op,n,cat:fate?0:cat,mode:fate?-1:data.mode,word:data.keyword,lists:cat===10?data.lists:undefined,ids:data.lists[cat],room:data.room,coins:pay,legacy:pay&&data.coins>=n,fate};
+ data.pendingX={op,n,fateDate:fate?xDay(xNow()):undefined,cat:fate?0:cat,mode:fate?-1:data.mode,word:data.keyword,lists:cat===10?data.lists:undefined,ids:data.lists[cat],room:data.room,coins:pay,legacy:pay&&data.coins>=n,fate};
  if(!save()){delete data.pendingX;return}
  await resumeX()
 }
@@ -1505,14 +1509,14 @@ async function resumeX(){
  }
  if(seq!==version)return;
  loading=false;operation=null;
- if(p.fate&&data.fateDay===r.day){delete data.pendingX;save();go('home');return showFate(data.fateCard)}
+ if(p.fate&&data.fateDay===(r.fateDate??r.day)){delete data.pendingX;save();go('home');return showFate(data.fateCard)}
  const fresh=!data.draws;
  drawn=[];justRemoved=null;drawLabel=p.fate?'今日の運命のXユーザー':xCats[p.cat]+'ガチャ';
  for(const raw of r.items){
    const first=!owned().some(v=>account(v)===account(raw));
    const u=snapshot(raw,++data.draws,raw.day);
    data.box[u.uid]=u;drawn.push({h:u.uid,author:account(u),new:first});
-   if(p.fate){data.fateDay=r.day;data.fateCard={...raw,serial:u.serial}}
+   if(p.fate){data.fateDay=r.fateDate??r.day;data.fateCard={...raw,serial:u.serial}}
  }
  data.history100=data.history100.concat(drawn.map(d=>d.author)).slice(-100);
  data.coins-=r.price;delete data.pendingX;
@@ -1520,7 +1524,10 @@ async function resumeX(){
  if((fresh||data.guide)&&data.team.length===4&&!data.guideOff){data.guide=true;autoTeam(0,true)}
  if(r.hidden?.length)applyHides(r.hidden);
  if(!save()){saveLocked=true;go('home');return dialog('受取を保留中','<p>空き容量を確保して再読み込みしてね。サーバーの受取記録から再開します。</p>')}
- go('result');revealDraw();setTimeout(queueNames,0);
+ go('result');
+ const ms=Math.round(performance.now()-start);
+ data.lastSpeedX??={};data.lastSpeedX[p.n]=[ms,p.cat];
+ revealDraw();setTimeout(queueNames,0);
  if(r.items.some(v=>v.localOnly))toast('旧コイン分は端末内カードです')
  }catch(e){
   loading=false;operation=null;
@@ -1536,10 +1543,10 @@ Object.assign(xActions,{
  xCat:p=>xPick(+p),
  xListSave:p=>{const ids=[...new Set($('#handles').value.trim().split(/[\s,、]+/).map(h=>h.replace(/^@/,'').toLowerCase()))];if(ids.length<2||ids.length>500||!ids.every(xHandle))return toast('正しい公開IDを2〜500人分入力してね');data.lists[p]=ids;data.cat=+p;save();go('home')},
  xPay:()=>dialog('無料ガチャ権 '+tickets()+' / 10','<p>1分ごとに1回、最大10回。Xコインなら待ち時間なし。</p><p>旧セーブ由来など、サーバーで確認できないコインで引いたカードは、挑戦状・週間大会・展示には使えません。</p>'+xRow(xb('xPaid:1','単発 1 X',!data.coins),xb('xPaid:10','10連 10 X',data.coins<10))),
- xMore:()=>dialog('その他',(data.badge?'<div class="xNote">称号　'+esc(data.badge)+'</div>':'')+xList([['battle','バトル'],['xDex:0','図鑑'],['xDex:7','実績・称号'],['xGallery','展覧会'],['items','アイテム'],['xShare:team','編成を共有'],['xSettings','演出・保存'],['xPrivacy','掲載拒否・通報'],['xGuide','遊び方'],['book:0','技を調べる']].map(([k,n])=>xb(k,n)))+'<p>Xガチャ v42 ・ 非公式ゲーム<br>能力はすべてゲーム専用。本人の知性・価値・性格とは無関係です。</p>'),
+ xMore:()=>dialog('その他',(data.badge?'<div class="xNote">称号　'+esc(data.badge)+'</div>':'')+xList([['battle','バトル'],['xDex:0','図鑑'],['xDex:7','実績・称号'],['xGallery','展覧会'],['items','アイテム'],['xShare:team','編成を共有'],['xSettings','演出・保存'],['xPrivacy','掲載拒否・通報'],['xGuide','遊び方'],['book:0','技を調べる']].map(([k,n])=>xb(k,n)))+'<p>Xガチャ v43 ・ 非公式ゲーム<br>能力はすべてゲーム専用。本人の知性・価値・性格とは無関係です。</p>'),
  xGuide:()=>dialog('遊び方','<p>無料10連を引き、おすすめの4枚でストーリーへ。報酬のコインで追加抽選。余ったカードは育成素材や継承用に使えるよ。</p>'+xRow(xb('home','ガチャ'),xb('xTeach','初戦の案内'),xb('plans','作戦室'))),
  xTeach:()=>{data.guide=true;data.guideOff=false;save();if(data.team.length===4)xActions.xFirst();else go('home')},
- xSettings:()=>dialog('演出・保存',xList([['lite','演出簡略化'],['vibrate','振動'],['soft','点滅を抑える'],['sound','効果音']].map(([k,v])=>xb('xToggle:'+k,v+'　'+(data[k]?'ON':'OFF'))))+xRow(xb('xBackup','セーブを書き出す'),xb('xRestore','移行前に復元'))+'<p>手持ちはこのブラウザに保存。書き出しには本人確認用の秘密情報が入るので他人には渡さないでね。</p>'),
+ xSettings:()=>dialog('演出・保存',xList([['lite','演出簡略化'],['vibrate','振動'],['soft','点滅を抑える'],['sound','効果音']].map(([k,v])=>xb('xToggle:'+k,v+'　'+(data[k]?'ON':'OFF'))))+xRow(xb('xBackup','セーブを書き出す'),xb('xRestore','移行前に復元'))+(data.lastSpeedX?'<div class="xNote">直近の抽選時間'+Object.entries(data.lastSpeedX).map(([n,[ms,c]])=>'<small>'+esc(xCats[c])+' ・ '+n+'枚　'+Number(ms)+' ms</small>').join('')+'<small>結果画面の準備まで。演出と画像読込を除く。</small></div>':'')+'<p>手持ちはこのブラウザに保存。書き出しには本人確認用の秘密情報が入るので他人には渡さないでね。</p>'),
  xToggle:p=>{data[p]=!data[p];data.effectMode=data.lite?2:data.soft?1:0;save();xActions.xSettings()},
  xBackup:()=>downloadX(new Blob([localStorage.getItem(saveKey)],{type:'application/json'}),'XGacha-save.json'),
  xRestore:()=>dialog('移行前に戻す','<p>現在のデータは別に退避。復元後のカードやコインとサーバー記録は一致しない場合があります。</p>'+xb('xRestoreOK','復元する',!localStorage.getItem(saveKey+'.pre42'))),
@@ -1557,7 +1564,8 @@ function xShare(kind,code){
  }
  if(kind==='card'||kind==='move')xSharing={title:kind==='move'?'今日の必殺技':'マイカード',move:code.split(':')[3],list:[data.box[code.split(':')[2]]]};
  if(kind==='team')xSharing={title:'わたしの4人編成',list:teamCards()};
- if(kind==='fight')xSharing={title:({tower:'連勝の塔 '+b.opt.floor+'階',boss:'トレンドボス',story:'STAGE '+b.opt.stage,draft:'デイリードラフト',week:'週間ガチャ大会',friend:'フレンド対戦',daily:'本日の最強編成'})[b.opt.source||b.opt.mode]||'4 vs 4',record:['勝利','敗北','引き分け'][b.result]+' ・ '+b.step+'手',list:b.startCards.slice(0,4)};
+ const hostView=b?.opt?.hostView;
+ if(kind==='fight')xSharing={title:({tower:'連勝の塔 '+b.opt.floor+'階',boss:'トレンドボス',story:'STAGE '+b.opt.stage,draft:'デイリードラフト',week:'週間ガチャ大会',friend:'フレンド対戦',daily:'本日の最強編成'})[b.opt.source||b.opt.mode]||'4 vs 4',record:['勝利','敗北','引き分け'][hostView&&b.result!==2?1-b.result:b.result]+' ・ '+b.step+'手',list:hostView?b.startCards.slice(4,8):b.startCards.slice(0,4)};
  if(kind==='dex')xSharing={title:'図鑑の記録',record:'収集 '+Object.keys(data.dex.accounts).length+'人 ・ 技 '+Object.keys(data.dex.skills).length+'/1500',list:teamCards()};
  if(kind==='tower')xSharing={title:'連勝の塔',record:'最高 '+data.best+' 連勝',list:teamCards()};
  const {title,record,list}=xSharing;
@@ -1625,7 +1633,7 @@ function recordDex(){
   const id=u.xid?'#'+u.xid:'@'+account(u);
   if(d.seen[u.uid]===JSON.stringify(u.fixed.ids))continue;
   if(!d.seen[u.uid]){
-   d.cat[u.cat]=(d.cat[u.cat]||0)+1;
+   const from=u.category??u.cat;if(xCats[from])d.cat[from]=(d.cat[from]||0)+1;
    if(rareId(u))d.forms[formIndex(u)]=(d.forms[formIndex(u)]||0)+1
   }
   d.seen[u.uid]=JSON.stringify(u.fixed.ids);
@@ -1718,15 +1726,15 @@ function getPrize(v){
 const boardList=arr=>'<h3>全国ランキング</h3>'+(arr.map((r,i)=>'<div class="rankline">'+(i+1)+'　'+(r.mine?'あなた':r.player)+'<b>'+r.score+' pt ・ '+r.played+'戦</b></div>').join('')||'<p>まだ参加者はいません。</p>');
 const xMission='更新後にガチャで獲得した登録済みカードを使います。登録前のカードと端末内だけの変更は対象外です。';
 let draftX,weekX,inviteX,roomX,showX=[],gallerySort=0,gCat=-1,gPage=0;
-function watchX(m,source){
+function watchX(m,source,hostView=false){
  getPrize(m.prize);
- launch(m.cards.map(arenaCard),{mode:'replay',source,seed:m.seed,expected:m.result});
+ launch(m.cards.map(arenaCard),{mode:'replay',source,seed:m.seed,expected:m.result,hostView});
 }
 function draftMenu(){
  const {line,pool,played,score,board}=draftX;
  const locked=played>0;
  dialog('デイリードラフト','<div class="summit">本日の共通12枚　'+score+'勝 / '+played+'戦</div><p>前衛2枚、後衛2枚の順で選択。初戦で編成が確定し、全10戦。勝利で2 X、ほかは1 X。</p>'+
- xRow(xb('xDraftFight',played>=10?'本日分終了':'第'+(played+1)+'戦へ',line.length!==4||played>=10),xb('xDraftReset','選び直す',locked))+
+ xRow(xb('xDraftFight',played>=10?'本日分終了':'第'+(played+1)+'戦へ',line.length!==4||played>=10),xb('xDraftReset','選び直す',locked),played?xb('xDraftShare','成績を共有'):'')+
  xList(pool.map((item,i)=>{const v=arenaCard(item),j=line.indexOf(i);return '<div>'+xb('xDraftPick:'+i,'<b>'+(j<0?'＋':pos(j))+' '+esc(v.name)+'</b><small>'+typesOf(v)[0]+' ／ '+v.spd+'</small>',locked||j<0&&line.length>=4)+'<details><summary>能力と技</summary><small>HP '+v.hp+' 攻 '+v.atk+' 防 '+v.def+'<br>'+slotList(v).map(a=>esc(a.name)+'　'+esc(a.desc)).join('<br>')+'</small></details></div>'}))+boardList(board))
 }
 async function weekMenu(past=0){
@@ -1785,16 +1793,26 @@ function privacyX(){
  '<details><summary>データの利用について</summary><p>Yahoo!リアルタイム検索とFxTwitterの公開情報を使います。入手情報は端末、対戦用の能力と抽選記録はサーバーにも保存。展示や対戦は選んだカード情報が他のプレイヤーに見えます。Xのパスワードは収集しません。削除済み投稿の検出には遅れが出ることがあります。</p></details>'+(xState.moderation?'<details><summary>運営用</summary><input id="xAdminSecret" type="password" class="xInput" autocomplete="off" placeholder="サイト管理キー">'+xb('xReview','通報の確認')+'</details>':''))
 }
 xActions.xReview=async(_,s)=>{
- const [,id,handle]=s.split(':'),secret=$('#xAdminSecret').value;
- const {reports}=await apiX('admin',{secret,id,handle});
+ const [,id,handle,post]=s.split(':'),secret=$('#xAdminSecret').value;
+ const {reports}=await apiX('admin',{secret,id,handle,post});
  dialog('通報の確認','<input id="xAdminSecret" type="password" class="xInput" autocomplete="off" placeholder="操作ごとにサイト管理キーを入力">'+reports.map(r=>{
  const v=JSON.parse(r.payload);
- return '<div class="xNote">'+esc([v.reason,v.h,v.post,v.id].filter(Boolean).join('　'))+xRow(v.id?xb('xReview:'+r.id,'処理済みにする')+xb('xReview:'+v.id,'対象を非表示'):(xHandle(v.h)?xb('xReview:'+r.id+':'+v.h,'アカウントを非表示'):'')+xb('xReview:'+r.id,'処理済みにする'))+'</div>'
+ return '<div class="xNote">'+esc([v.reason,v.h,v.post,v.id].filter(Boolean).join('　'))+xRow(v.post?xb('xReview:'+r.id+'::'+v.post,'投稿を非表示'):'',v.id?xb('xReview:'+r.id,'処理済みにする')+xb('xReview:'+v.id,'対象を非表示'):(xHandle(v.h)?xb('xReview:'+r.id+':'+v.h,'アカウントを非表示'):'')+xb('xReview:'+r.id,'処理済みにする'))+'</div>'
  }).join('')+(!reports.length?'<p>未対応の通報はありません。</p>':''))
 }
 function applyHides(handles){
  if(!handles.length)return;
- const blocked=new Set(handles);
+ const codes=new Set(handles),blocked={has:h=>!!h&&codes.has(xHash(h))};
+ for(const u of owned()){
+  for(const [i,a] of slotList(u).entries())if(a.post&&blocked.has('post:'+a.post.id)){
+   a.name=a.standard;a.post=null;u.fixed.names[i]=a.name;u.titles[i]=null;
+   if(u.edit?.[i])Object.assign(u.edit[i],{name:a.name,post:null})
+  }
+  u.phrases=(u.phrases||[]).filter(t=>!blocked.has('post:'+t?.id))
+ }
+ for(const p of data.vault)if(p.post&&blocked.has('post:'+p.post.id)){
+  p.post=null;p.name=ability(p.id,!!p.passive).name
+ }
  for(const u of owned())if(blocked.has(account(u))){
   u.masked=true;u.name='非表示カード';u.avatar='';u.handle='hidden_'+u.serial;u.pendingTitles=false;
   for(const a of slotList(u)){a.name=a.standard;a.post=null}
@@ -1804,6 +1822,7 @@ function applyHides(handles){
  if(data.dex)for(const u of Object.values(data.dex.accounts))if(blocked.has(u.h?.toLowerCase())){u.h='hidden';u.name='非表示'}
  if(data.dailyBoss?.person&&blocked.has(account(data.dailyBoss.person)))delete data.dailyBoss;
  if(data.fateCard&&blocked.has(account(data.fateCard)))delete data.fateCard;
+ if(data.fateCard?.titles)data.fateCard.titles=data.fateCard.titles.map(t=>blocked.has('post:'+t?.id)?null:t);
  if(data.replay?.cards?.some(v=>blocked.has(account(v))))delete data.replay;
  if(typeof storyCast!=='undefined')for(const r of storyCast)if(blocked.has(r[0].toLowerCase())){r[0]='hidden'+r[1];r[3]='非表示'}
 }
@@ -1813,7 +1832,8 @@ async function auditCard(u){
  auditX.add(u.uid);
  try{
  const {hide,removed}=await apiX('audit',{handle:u.handle,xid:u.xid,posts:slotList(u).map(a=>a.post?.id).filter(Boolean)});
- if(hide)applyHides([account(u)]);
+ if(hide)applyHides([xHash(account(u))]);
+ if(removed.length)applyHides(removed.map(id=>xHash('post:'+id)));
  for(const [i,a] of slotList(u).entries())if(a.post&&(removed.includes(a.post.id)||unsafeText(a.name))){
   a.name=a.standard;a.post=null;u.fixed.names[i]=a.name;u.titles[i]=null;u.phrases=(u.phrases||[]).filter(v=>!removed.includes(v?.id));
   if(u.edit?.[i])Object.assign(u.edit[i],{name:a.name,post:null})
@@ -1823,6 +1843,7 @@ async function auditCard(u){
 }
 Object.assign(xActions,{
  xDraft:async()=>{draftX=await apiX('draft');for(const v of draftX.prizes)getPrize(JSON.parse(v.payload));draftMenu()},xDraftPick:n=>{const l=draftX.line,i=l.indexOf(+n);if(i<0&&l.length<4)l.push(+n);else if(i>=0)l.splice(i,1);draftMenu()},
+ xDraftShare:()=>{xSharing={title:'デイリードラフト',record:draftX.played+'戦 '+draftX.score+'勝',list:draftX.line.map(i=>arenaCard(draftX.pool[i]))};xShare('current')},
  xDraftReset:()=>{draftX.line=[];draftMenu()},
  xDraftFight:async()=>{const m=await apiX('draftFight',{line:draftX.line,round:draftX.played});if(!m.result)bump('draft');watchX(m,'draft')},
  xWeek:p=>weekMenu(+p||0),xEnroll:async()=>{getPrize((await apiX('enroll',{ids:onlineIds()})).prize);return weekMenu()},
@@ -1832,8 +1853,8 @@ Object.assign(xActions,{
  xFriends:friendMenu,xChallenge:async v=>{const {id}=await apiX('challenge',{ids:onlineIds(),fair:!!+v});data.lastInvite=id;save();friendMenu()},
  xVisit:()=>openXInvite(handleLink($('#xInvite').value,'challenge')),
  xAccept:async()=>{const m=await apiX('acceptFight',{id:inviteX,ids:onlineIds()});bump('friend');save();watchX(m,'friend')},
- xHistory:async()=>{const {rows}=await apiX('history');dialog('対戦記録',rows.map(v=>xRow(new Date(v.stamp).toLocaleDateString('ja-JP'),({friend:'友人',week:'週間',draft:'ドラフト'})[v.mode],xb('xPlay:'+v.id,(v.result===2?'引分':v.result===Number(!v.mine)?'勝利':'敗北')+' ・ 再生'))).join('')||'<p>対戦記録はありません。</p>')},
- xPlay:async id=>{const m=await apiX('replay',{id});watchX(m,m.mode)},
+ xHistory:async()=>{const {rows}=await apiX('history');dialog('対戦記録',rows.map(v=>xRow(new Date(v.stamp).toLocaleDateString('ja-JP'),({friend:'友人',week:'週間',draft:'ドラフト'})[v.mode],xb('xPlay:'+v.id+':'+(v.mine?0:1),(v.result===2?'引分':v.result===Number(!v.mine)?'勝利':'敗北')+' ・ 再生'))).join('')||'<p>対戦記録はありません。</p>')},
+ xPlay:async (id,s)=>{const m=await apiX('replay',{id});watchX(m,m.mode,s.split(':')[2]==='1')},
  xCreateRoom:async()=>{const {id}=await apiX('createRoom',{name:$('#roomName').value});return roomMenu(id)},xVisitRoom:()=>roomMenu(handleLink($('#roomLink').value,'room')),xRoom:id=>roomMenu(id),
  xJoin:()=>roomMenu(roomX,'apply',$('#xMe').value),xLeave:()=>roomMenu(roomX,'leave'),xApprove:h=>roomMenu(roomX,'accept',h),xRemove:h=>roomMenu(roomX,'removeMember',h),
  xUseRoom:()=>{data.cat=7;data.room=roomX;save();go('home')},
@@ -1892,7 +1913,7 @@ function bootX(){
  apiX('state').then(v=>{
   if(!loading){
    if(data.pendingX)return resumeX();
-   if(v.fate?.items?.length&&data.fateDay!==v.day&&!v.hidden.includes(account(v.fate.items[0]))){data.fateDay=v.day;data.fateCard=v.fate.items[0];if(!owned().some(u=>u.cid===data.fateCard.cid)){const u=snapshot(data.fateCard,++data.draws,data.fateCard.day);data.box[u.uid]=u}save()}
+   if(v.fate?.items?.length&&data.fateDay!==v.day&&!v.hidden.includes(xHash(account(v.fate.items[0])))){data.fateDay=v.day;data.fateCard=v.fate.items[0];if(!owned().some(u=>u.cid===data.fateCard.cid)){const u=snapshot(data.fateCard,++data.draws,data.fateCard.day);data.box[u.uid]=u}save()}
    save();ticketView();if(screen==='home')render();route();warmX()
   }
  }).catch(()=>toast('サーバーへの接続を確認してね'))

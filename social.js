@@ -27,6 +27,8 @@ function publicMember(u,h){
 }
 // Try the same public author as a discovery post when a profile alias fails.
 // Never accept the retweeted author's identity, or recover from a privacy denial.
+function requestGraph(){
+ const {once,inflight}=requestJobs();
 async function networkProfile(h){
  const old=graphRead('author:'+h);if(old)return old;
  return once('author:'+h,async()=>{
@@ -275,4 +277,7 @@ async function drawNetwork(cat,spec,n,blocked,recent,ctx){
  const out=[];
  while(out.length<n)out.push(...shuffle(ready));
  return out.slice(0,n)
+}
+
+ return {graphRoster,drawNetwork}
 }

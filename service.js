@@ -1,10 +1,15 @@
 // Worker. Pools are short lived and bounded. Never cache login or member lists.
-const xPool=new Map(), inflight=new Map();
+const xPool=new Map();
 const xID=()=>crypto.randomUUID().replaceAll('-',''),xKey=s=>/^[a-f0-9]{32}$/.test(s);
 const waitMs=n=>new Promise(r=>setTimeout(r,n))
-function once(key,task){
+// Worker promises belong to one request. Only completed values can cross requests.
+function requestJobs(){
+ const inflight=new Map();
+ function once(key,task){
  if(inflight.has(key))return inflight.get(key);
  const p=task().finally(()=>inflight.delete(key));inflight.set(key,p);return p
+ }
+ return {once,inflight}
 }
 function requireX(ok,msg='入力を確認してね',status=400){if(!ok)throw Object.assign(new Error(msg),{status})}
 const checkProfile=async h=>{const u=(await reader(h,'')('')).user;return readable(u,h)?u:null}
@@ -45,6 +50,7 @@ async function candidates(c,p){
  const w=await searchWindow(m);if(c===11&&!w.dynamic)return [];return w.rows
 }
 async function poolFetch(c,p,goal,blocked,history,ctx,warm=false){
+ const {once}=requestJobs();
  const key=c+'|'+(c===0?p.mode:c===9?p.word:'');
  const shared=![5,6,7].includes(c),now=Date.now();
  let bucket=shared&&xPool.get(key);
@@ -79,7 +85,7 @@ async function poolFetch(c,p,goal,blocked,history,ctx,warm=false){
  }
  await Promise.all(Array.from({length:min(4,amount)},runner))
  };
- const fill=(n,m)=>shared?once('fill:'+key,()=>replenish(n,m)):replenish(n,m);
+ const fill=replenish;
  if(warm){if(permitted().length<10)await fill(14,20);return []}
  let rows=permitted(),fresh=rows.filter(v=>!history.includes(v.handle.toLowerCase()));
  const need=shared?goal:2;
@@ -127,12 +133,21 @@ async function xService(req,env,ctx){
  }
  if(a==='network'){
   graphLimit(owner,now);
-  const {rows,more,pages,partial,root}=await graphRoster(p.cat,p.network,blocked,ctx,true);
+  const {rows,more,pages,partial,root}=await requestGraph().graphRoster(p.cat,p.network,blocked,ctx,true);
   return {count:rows.length,more,pages,partial,xid:root.id}
  }
  if(a==='warm'){
   if([0,1,2,3,4,8,9,11].includes(p.cat))await poolFetch(p.cat,p,10,blocked,[],null,true);
   return {ready:true}
+ }
+ if(a==='checkDraw'){
+  requireX(xKey(p.op));
+  // Fence an unfinished draw in the same database as its atomic wallet update.
+  const op=p.fate?'day'+(Number.isInteger(p.fateDate)?p.fateDate:day):p.op;
+  await run("INSERT OR IGNORE INTO xreceipt VALUES(?,?,?,?)",owner,'stop:'+p.op,now,'null');
+  w=await wallet();
+  const past=await readReceipt(op);
+  return redactX({...self(),...(past||{cancelled:true})},blocked)
  }
  if(a==='draw'){
   const {n,fate}=p;requireX(xKey(p.op)&&[1,10].includes(n)&&Number.isInteger(p.cat)&&p.cat>=0&&p.cat<xCats.length&&(!fate||n===1));
@@ -159,7 +174,7 @@ async function xService(req,env,ctx){
   let list;
   if(xNetwork(cat)&&(p.network||cat>=12)){
    try{
-    list=await drawNetwork(cat,p.network,n,blocked,recent,ctx)
+    list=await requestGraph().drawNetwork(cat,p.network,n,blocked,recent,ctx)
    }catch(e){if(p.cat!==10||![400,422].includes(e.status))throw e;list=[]}
   }else list=await poolFetch(cat,p,n,blocked,recent,ctx);
   if(!list.length&&p.cat===10&&cat!==0&&pauseUntil<=Date.now()){cat=0;list=await poolFetch(0,p,n,blocked,recent,ctx)}
@@ -169,7 +184,7 @@ async function xService(req,env,ctx){
   if(!ranked)requireX(p.legacy===true,'登録済みコインが足りません');
   if(!ranked)for(const u of items){delete u.cid;u.localOnly=true}
   const cond=' WHERE EXISTS (SELECT 1 FROM xwallet WHERE owner=? AND lastop=?)',drawLock=xID();
-  const batch=[q('UPDATE xwallet SET rev=rev+1,edge=?,coins=coins-?,history=?,lastop=? WHERE owner=? AND rev=?',edge,ranked?price:0,JSON.stringify(recent.concat(list.map(u=>u.handle.toLowerCase())).slice(-100)),drawLock,owner,w.rev),
+  const batch=[q('UPDATE xwallet SET rev=rev+1,edge=?,coins=coins-?,history=?,lastop=? WHERE owner=? AND rev=? AND NOT EXISTS (SELECT 1 FROM xreceipt WHERE owner=? AND op IN (?,?))',edge,ranked?price:0,JSON.stringify(recent.concat(list.map(u=>u.handle.toLowerCase())).slice(-100)),drawLock,owner,w.rev,owner,op,'stop:'+p.op),
    q('INSERT OR IGNORE INTO xreceipt SELECT ?,?,?,?'+cond,owner,op,now,JSON.stringify(result),owner,drawLock)];
   if(ranked)for(const u of items){
     const {phrases,pendingTitles,...raw}=u;
@@ -177,7 +192,7 @@ async function xService(req,env,ctx){
   }
   await db.batch(batch);w=await wallet();
   const settled=await readReceipt(op);requireX(settled,'別の抽選が先に完了しました。もう一度確認してね',409);
-  if(ctx?.waitUntil)ctx.waitUntil(run("DELETE FROM xreceipt WHERE rowid IN (SELECT rowid FROM xreceipt WHERE at<? AND (length(op)=32 OR op LIKE 'day%') LIMIT 30)",now-86400000*3));
+  if(ctx?.waitUntil)ctx.waitUntil(run("DELETE FROM xreceipt WHERE rowid IN (SELECT rowid FROM xreceipt WHERE at<? AND (length(op)=32 OR op LIKE 'day%' OR op LIKE 'stop:%') LIMIT 30)",now-86400000*3));
   return redactX({...self(),...settled},blocked)
  }
  return redactX(await community({p,a,owner,now,day,wk,db,q,one,all,run,w,blocked,env,self,readReceipt}),blocked)

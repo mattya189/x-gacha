@@ -1351,7 +1351,13 @@ function act(code){
   if(locked)xLock=true;
   return Promise.resolve().then(()=>xActions[k](p,code)).catch(e=>toast(e.message)).finally(()=>{if(locked)xLock=false})
  }
- if(xLock&&loading)return;
+ if(xLock&&loading){
+  if(['cancel','home','box','battle','team','xSelect','xMore'].includes(k)){
+   cancelLoading();xLock=false;go('home');toast('受取はホームから確認できます');
+   if(k!=='cancel'&&k!=='home')return act(code)
+  }
+  return
+ }
  if(!loading){const handled=extraAction(k,p);if(handled!==false)return handled}
  if(!loading&&['drop','undoDrop','upgrade','rollSlot','moveSlot'].includes(k)&&(k==='undoDrop'?justRemoved?.u:data.box[p])?.cid)return signedGrowth(code).then(ok=>{if(ok===false){if(k==='drop')return drop(p);if(k==='undoDrop')return undoDrop();growthAction(code)}});
  if(k==='rareTrial'&&!loading)return rareTrial(+p);
@@ -1505,7 +1511,7 @@ async function apiX(a,props={},ms=28000){
  if(props.ids&&['challenge','acceptFight','show','enroll','arena','storyClaim'].includes(a)){
   props.plan={strategy:data.strategy,ultimate:data.ultimate,timing:data.timing,units:props.ids.map(id=>{const u=owned().find(v=>v.cid===id);return {priorities:u?.priorities,rulesAI:u?.rulesAI}})}
  }
- const res=await fetch('/api/x',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...props,a,token:playerToken()}),signal:AbortSignal.timeout(ms)});
+ const res=await fetch('/api/x',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...props,a,token:playerToken()}),signal:['draw','checkDraw'].includes(a)?limitSignal(ms):AbortSignal.timeout(ms)});
  const value=await res.json();
  if(!res.ok||value.error)throw Object.assign(Error(value.error||'通信失敗'),{status:res.status});
  if(value.now){
@@ -1597,7 +1603,7 @@ function xPick(c){
 }
 async function drawX(n,fate=false,cat=data.cat,pay=false){
  if(loading||xLock)return;
- if(data.pendingX)return resumeX();
+ if(data.pendingX)return resumeX(true);
  if(fate&&data.fateDay===xDay(xNow()))return showFate(data.fateCard);
  if(!fate&&!pay&&tickets()<n)return dialog('Xコインで引く','<p>無料権はそのまま。'+n+' Xコインを使って'+n+'枚引く？</p>'+xRow(xb('close','戻る'),xb('xPaid:'+n,n+' Xで引く',data.coins<n)));
  if(pay&&data.coins<n)return inventory();
@@ -1613,21 +1619,32 @@ function showFate(u){
  xSharing={title:'今日の運命のXユーザー',list:[stored]};
  dialog(xSharing.title,avatar(stored)+'<h2>'+esc(stored.name)+'</h2><p>@'+esc(stored.handle)+' ・ '+grades[stored.rarity]+' '+rareLabel(stored)+'</p>'+xRow(xb('xShare:current','画像を共有'),xb('box','カードを見る')))
 }
-async function resumeX(){
+async function resumeX(check=false){
  const p=data.pendingX;
  if(!p||loading||xLock)return;
  xLock=true;const seq=beginLoading('公開プロフィールを確認中…');
  const start=performance.now();
  const line=$('.loading h2');
- if(line)line.parentElement?.querySelector('.row')?.replaceChildren();
- const clock=setInterval(()=>{if(line)line.textContent=(performance.now()-start<3000?'候補を確認中':'公開プロフィールを照合中')+' ・ '+p.n+'枚 / '+Math.floor((performance.now()-start)/1000)+'秒'},500);
+ const controls=line?.parentElement?.querySelector('.row');
+ if(controls)controls.innerHTML=btn('cancel','ホームに戻る','sub')+btn('battle','バトルへ','action blue');
+ const clock=setInterval(()=>{if(line)line.textContent=check?'受取状況を確認中…':(performance.now()-start<3000?'候補を確認中':'公開プロフィールを照合中')+' ・ '+p.n+'枚 / '+Math.floor((performance.now()-start)/1000)+'秒'},500);
  try{
  let r;
- for(let i=0;i<3;i++){
-  try{r=await apiX('draw',p,36000);break}catch(e){if(e.status<500||i===2)throw e;await new Promise(resolve=>setTimeout(resolve,450*2**i))}
+ if(!check){
+  try{r=await apiX('draw',p,36000)}
+  catch(e){
+   if(seq!==version)return;
+   if(e.status<500&&e.status!==409)throw e;
+   check=true
+  }
  }
+ if(check)r=await apiX('checkDraw',{op:p.op,fate:p.fate,fateDate:p.fateDate},8000);
  if(seq!==version)return;
- loading=false;operation=null;
+ loading=false;operation=null;xLock=false;
+ if(r.cancelled){
+  delete data.pendingX;save();go('home');
+  return dialog('抽選は未成立です','<p>ガチャ権やコインの消費はありません。もう一度引けます。</p>'+xb('close','ホームへ'))
+ }
  if(p.fate&&data.fateDay===(r.fateDate??r.day)){delete data.pendingX;save();go('home');return showFate(data.fateCard)}
  const fresh=!data.draws;
  drawn=[];justRemoved=null;drawLabel=p.fate?'今日の運命のXユーザー':xCats[p.cat]+'ガチャ';
@@ -1649,13 +1666,14 @@ async function resumeX(){
  revealDraw();setTimeout(queueNames,0);
  if(r.items.some(v=>v.localOnly))toast('旧コイン分は端末内カードです')
  }catch(e){
-  loading=false;operation=null;
-  if(e.status<500&&e.status!==409){delete data.pendingX;save()}
+  if(seq!==version)return;
+  loading=false;operation=null;xLock=false;
+  if(!check&&e.status<500&&e.status!==409){delete data.pendingX;save()}
   go('home');dialog('ガチャの確認', '<p>'+esc(e.status?e.message:'接続が途切れました。受取を再開してね。')+'</p><p>'+(data.pendingX?'同じ受付番号で確認します。':'消費はありません。')+'</p>'+xRow(xb(data.pendingX?'xResume':'close',data.pendingX?'受取再開':'閉じる'),!data.pendingX&&xNetwork(p.cat)?xb('xCat:'+p.cat,'取得設定'):xb('xSelect','カテゴリ変更')))
- }finally{clearInterval(clock);xLock=false}
+ }finally{clearInterval(clock);if(seq===version)xLock=false}
 }
 Object.assign(xActions,{
- xPull:p=>drawX(+p),xPaid:p=>drawX(+p,false,data.cat,true),xResume:resumeX,xFate:()=>drawX(1,true),
+ xPull:p=>drawX(+p),xPaid:p=>drawX(+p,false,data.cat,true),xResume:()=>resumeX(true),xFate:()=>drawX(1,true),
  xFirst:()=>dialog('おすすめ4体を編成したよ',formation(teamCards())+'<p>前衛が攻撃を受け止め、後衛が援護。戦闘は自動で進むよ。</p>'+xRow(xb('xSkip','案内を終了'),xb('episode:1','最初のバトル'))),
  xSkip:()=>{data.guide=false;data.guideOff=true;save();modal.close()},
  xSelect:categoriesX,
@@ -2016,7 +2034,7 @@ function bootX(){
  window.addEventListener('hashchange',route);
  apiX('state').then(v=>{
   if(!loading){
-   if(data.pendingX)return resumeX();
+   if(data.pendingX){ticketView();route();return toast('ホームで未受取の抽選を確認してね')}
    if(v.fate?.items?.length&&data.fateDay!==v.day&&!v.hidden.includes(xHash(account(v.fate.items[0])))){data.fateDay=v.day;data.fateCard=v.fate.items[0];if(!owned().some(u=>u.cid===data.fateCard.cid)){const u=snapshot(data.fateCard,++data.draws,data.fateCard.day);data.box[u.uid]=u}save()}
    save();ticketView();if(screen==='home')render();route();warmX()
   }

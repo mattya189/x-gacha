@@ -139,3 +139,19 @@ failOnce=true;time+=600000;g.data.edge=0;await g.drawX(10);
 assert.equal(g.data.draws,98);assert(!g.data.pendingX);g=boot();assert.equal(g.data.draws,98);
 g.act('episode:1');g.act('skip');assert.equal(g.data.story,1);
 console.log('Reload, 98 draws, HTTP response loss, first battle, achievements',g.achievementsX().length);
+
+// An abandoned request must not lock navigation or overwrite a newer screen.
+time+=600000;g.data.edge=0;g.act('home')
+const abandoned=g.drawX(1)
+assert.ok(g.data.pendingX)
+g.act('cancel');g.act('box');assert.equal(g.screen(),'box')
+await abandoned
+assert.equal(g.screen(),'box')
+await g.act('xResume')
+assert.equal(g.data.draws,99);assert(!g.data.pendingX)
+const stopped=id(),prior=await ask('b','state')
+assert.equal((await ask('b','checkDraw',{op:stopped})).cancelled,true)
+await draw('b',{op:stopped,coins:true,n:1},409)
+assert.equal((await ask('b','state')).credit,prior.credit)
+
+console.log('Interrupted draw, stale reply, navigation, receipt recovery and late debit protection OK')

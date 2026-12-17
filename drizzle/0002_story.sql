@@ -1,0 +1,4 @@
+CREATE TABLE story_cast (
+ stage INTEGER PRIMARY KEY CHECK(stage BETWEEN 1 AND 500),
+ actors TEXT NOT NULL
+);

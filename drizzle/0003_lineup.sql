@@ -1,0 +1,1 @@
+CREATE TABLE lineup (source INTEGER NOT NULL, part INTEGER NOT NULL, members TEXT NOT NULL, PRIMARY KEY(source,part));

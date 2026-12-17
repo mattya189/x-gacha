@@ -1,0 +1,13 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const server=fs.readFileSync('server.mjs','utf8');
+const entry=n=>({id:String(2000000000000000000n+BigInt(n)),userId:String(1200000000000000000n+BigInt(n)),screenName:'public'+n});
+let calls=0;
+const source=async()=>{calls++;return [entry(0),entry(1),{...entry(2),protected:true},{...entry(3),possiblySensitive:1},{...entry(4),isRetweet:true},entry(5),{...entry(5),screenName:'alias'},entry(6),entry(7),entry(8),{...entry(9),screenName:'PUBLIC8'}]};
+const draw=Function('searchPage','channels','contexts','shuffle',server.slice(server.indexOf('async function drawTowerOpponents'))+';return drawTowerOpponents')(source,[],['one','two','three','four','five','six'],v=>Array.from(v));
+const old=['public0','#'+entry(1).userId];
+const first=await draw(old);
+assert.deepEqual(first.foes.map(a=>a.handle),['public5','public6','public7','public8']);
+assert.equal(await draw(first.recent),null);
+assert.equal(calls,12);
+console.log('Tower tested recent exclusions, protected posts, case changes, aliases, reshares, limited retry and insufficient candidates.');

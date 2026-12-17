@@ -3,6 +3,7 @@
   "main":"worker/cloudflare.mjs",
   "compatibility_date":"2026-06-01",
   "workers_dev":true,
+  "vars":{"COPY_PHASE":"seed"},
   "preview_urls":false,
   "build":{"command":"node cloudflare/build.mjs"},
   "d1_databases":[{"binding":"DB","migrations_dir":"drizzle"}],

@@ -439,7 +439,7 @@ async function pullProfiles(ids,rows,n,seq,stats={}){
  stats.outage||=seq===version&&Date.now()>=deadline;
  return seq===version?result.filter(Boolean):[]
 }
-const naming=new Set();
+const naming=new Set(),titleWait63=new WeakMap();
 function missingNames62(u){
  return u.live&&!u.masked&&slotList(u).some((a,i)=>!u.edit?.[i]&&!a.post&&a.name===a.standard)
 }
@@ -451,6 +451,13 @@ function repairNames62(u){
 function nameProgress(){
  const n=drawn.filter(d=>data.box[d.h]?.pendingTitles).length;
  return n?'技名取得中 '+n+'枚':drawn.filter(d=>data.box[d.h]).length+'枚獲得'
+}
+function titleStatus63(u){
+ if(!u.live||u.masked)return ''
+ const slots=slotList(u),n=slots.filter(a=>a.post).length
+ const count=Math.max(n,u.titleCount63||0)
+ const status=u.pendingTitles?'取得中…':missingNames62(u)?(u.nextTitle63>Date.now()?'再取得待ち':'不足分は原技名'):''
+ return '<small data-naming="'+u.uid+'">投稿候補 '+count+'件 ・ 投稿名 '+n+'/6'+(status?' ・ '+status:'')+'</small>'
 }
 async function fillNames(card){
  const h=card.uid;
@@ -466,6 +473,11 @@ async function fillNames(card){
  }
  const u=data.box[h];
  if(!u?.pendingTitles||u.masked||account(u)!==account(card))return;
+ if(result?.busy63&&!result.titleCount63){
+  titleWait63.set(u,Date.now()+3000)
+  setTimeout(()=>{if(data.box[h]===u&&u.pendingTitles)queueNames()},3100)
+  return
+ }
  const slots=slotList(u),keep=(a,i)=>u.edit?.[i]||u.repair62&&(a.post||a.name!==a.standard);
  const kept=slots.filter(keep),seen=new Set(kept.map(a=>a.name)),ids=new Set(kept.map(a=>a.post?.id).filter(Boolean)),choices=[];
  if(u.rarePost){seen.add(u.rarePost.title);ids.add(u.rarePost.id)}
@@ -478,11 +490,15 @@ async function fillNames(card){
  const rarePost=u.rarePost||(u.unique>0&&u.unique<=400?(result?.rarePost||(!u.cid?choices.shift():null)):null);
  const next=snapshot({...u,titles,rarePost:rarePost&&!unsafeText(rarePost.title)&&!xState.hidden?.includes(xHash('post:'+rarePost.id))?rarePost:null,phrases:choices.slice(0,14),fixed:{...u.fixed,names}},u.serial,u.day);
  delete next.pendingTitles;delete next.discoveryPost;delete next.deepTitles;
- const firstTry=!u.repair62
- next.repair62=true
+ next.titleCount63=Math.max(u.titleCount63||0,result?.titleCount63||0,ids.size)
+ const retry=result?.busy63?3000:result?.after63?Math.min(21601000,result.after63+600):!result?30000:0
+ next.nextTitle63=retry?Date.now()+retry:0
+ next.repair62=true;next.titleSync63=true
  if(missingNames62(next)&&u.deepTitles){next.deepTitles=true;next.discoveryPost=u.discoveryPost}
  data.box[h]=next;save();
- if(firstTry&&missingNames62(next))setTimeout(()=>{if(data.box[h]===next&&!loading)repairNames62(next)},12500);
+ if(missingNames62(next)&&(retry||!u.repair62))setTimeout(()=>{
+   if(data.box[h]===next&&!document.hidden)repairNames62(next)
+ },retry||12500);
  const progress=$('#nameProgress');
  if(progress)progress.textContent=nameProgress();
  if(modal.open&&modal.querySelector('[data-naming="'+h+'"]')){
@@ -493,7 +509,7 @@ async function fillNames(card){
 function queueNames(){
  for(const u of owned().reverse()){
    if(naming.size>=3||loading)break;
-   if(!u.pendingTitles||naming.has(u.uid))continue;
+   if(!u.pendingTitles||naming.has(u.uid)||titleWait63.get(u)>Date.now())continue;
    naming.add(u.uid);
    fillNames(u).catch(()=>{delete u.pendingTitles}).finally(()=>{naming.delete(u.uid);queueNames()})
  }
@@ -735,7 +751,7 @@ function info(u){
  const h=cardId(u);
  const entries=u.storyEnemy?[['技の基準','固定'],['速さ補正','ID別']]:u.partial?[['プロフィール','未取得'],['直近の投稿への反応',fmt(u.reacts)]]:[['フォロワー',fmt(u.f)],['フォロー',fmt(u.b)],['投稿数',u.posts==null?'未取得':fmt(u.posts)],['メディア',u.m==null?'未取得':fmt(u.m)],['推定反応率',u.er==null?'未取得':u.er+'%'],['FF比',fmt(+(u.ratio||0).toFixed(2))],['開設年月',u.joined?.slice(0,7)],['経過',fmt(u.days)+'日']];
  const mine=Object.hasOwn(data.box,h)&&!u.boss&&screen!=='fight'&&!u.rental;
- if(mine&&!u.repair62&&!u.pendingTitles&&missingNames62(u))repairNames62(u);
+ if(mine&&!u.pendingTitles&&missingNames62(u)&&(!u.repair62||u.cid&&(!u.titleSync63||u.nextTitle63&&Date.now()>=u.nextTitle63)))repairNames62(u);
  if(mine&&typeof location!=='undefined')auditCard(u);
  const content=(items,passive)=>'<section class="'+(passive?'passive':'activeSkills')+'"><h3>'+(passive?'パッシブ':'スキル')+'</h3>'+items.map((a,i)=>
  '<div class="skill"><b><small>'+(a.exclusive&&!a.passive?'B':'#')+a.id+'</small> '+reading61(a.name)+'</b>'+
@@ -746,7 +762,7 @@ function info(u){
  (mine?'<p>コスト '+(u.rarity+1)+(validGrade(u.rolledGrade)?'　レア度補正 ＋'+5*u.rarity+'% ・ 会心と抵抗 ＋'+u.rarity:'　旧カード')+'</p>':'')+rareBox(u)+xCardPanel(u,mine)+'<div class="roleLine">'+roleText(u)+'　'+(frontFit(u)?'前衛向き':'後衛向き')+'</div>'+
  '<div class="metrics">'+['hp','atk','def','int','spd'].map((k,i)=>'<div>'+['HP','攻撃','防御','知力','速さ'][i]+' <b>'+u[k]+'</b></div>').join('')+'</div>'+
  (mine?'<div class="growNav">'+btn('grow:'+h,'◆ 育成　'+levelOf(u)+'凸　›','action yellow')+btn('moves:'+h,'技の移動　'+data.vault.length,'sub')+'</div><div class="row manage">'+btn('replace:'+h,data.team.includes(h)?'編成を確認':'編成に入れる','action blue')+btn('trash:'+h,ico('trash')+'捨てる','danger')+'</div>':'')+
- (mine&&u.pendingTitles?'<small data-naming="'+h+'">投稿・返信を確認中…</small>':mine&&missingNames62(u)?btn('xRepairNames:'+h,'空き枠の技名を再取得（'+slotList(u).filter(a=>a.post).length+'/6）','sub'):'')+
+ (mine?titleStatus63(u)+(!u.pendingTitles&&missingNames62(u)?btn('xRepairNames:'+h,'空き枠の技名を再取得','sub'):''):'')+
  '<div class="skills">'+content(u.skills,false)+content(u.pass,true)+'</div>'+
  (u.arena||u.boss?'':'<details><summary>入手時のデータと抽選値</summary><p>'+new Date(u.day).toLocaleString('ja-JP')+'</p><p>'+entries.map(x=>x.join(' ')).join('　')+'</p><p>スキル　'+u.seeds.slice(0,3).map(fmt).join(' / ')+'<br>パッシブ　'+u.seeds.slice(3).map(fmt).join(' / ')+'</p><p>'+source(u)+'</p></details>'),true)
 }
@@ -2115,13 +2131,17 @@ function bootX(){
  if(data.queue.length)syncWins();
  render();
  if(owned().some(u=>u.pendingTitles))setTimeout(queueNames,0);
- if(typeof window!=='undefined')setTimeout(()=>{
- if(loading||document.hidden)return
- for(const u of owned().reverse().slice(0,10))if(!u.pendingTitles&&!u.repair62&&missingNames62(u)&&u.cid){u.repair62=true;u.pendingTitles=true}
- queueNames()
- },3500);
+ const resumeTitles=()=>{
+  if(document.hidden||saveLocked)return
+  for(const u of owned().reverse().filter(u=>u.cid&&!u.pendingTitles&&missingNames62(u)&&(!u.titleSync63||u.nextTitle63)).slice(0,20)){
+   u.repair62=true;u.pendingTitles=true
+  }
+  queueNames()
+ }
+ if(typeof window!=='undefined')setTimeout(resumeTitles,3500);
  if(typeof location==='undefined'||typeof document.createElement!=='function')return;
  if(saveLocked)return dialog('保存データを保護中','<p>元のデータを上書きせずに停止しました。端末の空き容量を確認して再読み込みしてね。</p>'+xb('xBackup','現在の保存内容を書き出す'));
+ document.addEventListener?.('visibilitychange',resumeTitles);
  window.addEventListener('storage',e=>{if(e.key===saveKey&&e.newValue!==lastSaved){saveLocked=true;toast('別のタブで更新されました。再読み込みしてね')}});
  const route=()=>{const [kind,id]=location.hash.slice(1).split('=');
   if(kind==='stage'&&/^[1-9]\d{0,2}$/.test(id)&&+id<=500&&screen==='home'){

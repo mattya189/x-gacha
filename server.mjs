@@ -245,7 +245,7 @@ function collectTitles(author,rows,own=new Map()){
  return own
 }
 const titleLimit=20;
-function dealTitles(val,choices){
+function dealTitles(val,choices,spread=false){
  const unique=[],seen=new Set(),ids=new Set(),bins=[[],[],[],[],[],[],[],[]],weights=[20,15,15,15,15,10,10,10];
  for(const t of shuffle([...choices])){
   if(!t||ids.has(t.id)||seen.has(t.title))continue
@@ -253,13 +253,18 @@ function dealTitles(val,choices){
   const at=t.date||feedTime61(t.id),age=(Date.now()-at)/86400000
   bins[at&&age>=0?[7,30,91,365,1095,1825,Infinity].findIndex(n=>age<=n):7].push(t)
  }
+ // Draw once from each represented era before filling by the existing weights.
+ if(spread)for(const group of [[0,1],[2,3],[4,5,6]]){
+  const i=shuffle(group.filter(n=>bins[n].length))[0]
+  if(i!=null)unique.push(bins[i].pop())
+ }
  while(unique.length<20){
   const total=bins.reduce((s,x,i)=>s+(x.length?weights[i]:0),0)
   if(!total)break
   let r=Math.random()*total
   for(let i=0;i<8;i++)if(bins[i].length&&(r-=weights[i])<0){unique.push(bins[i].pop());break}
  }
- return {...val,titles:unique.slice(0,6),phrases:unique.slice(6)}
+ return {...val,...(spread?{received63:ids.size}:{}),titles:unique.slice(0,6),phrases:unique.slice(6)}
 }
 const cache=new Map();
 let pauseUntil=0;
@@ -293,7 +298,7 @@ async function keywordTitles(h,id,exclude){
  const choices=new Map();
  if(old?.exp>Date.now()){
   const list=usable(old.choices);
-  if(new Set(list.map(t=>t.title)).size>=6)return dealTitles({},list)
+  if(new Set(list.map(t=>t.title)).size>=6)return dealTitles({},list,true)
  }
  const read=reader(h,''),seen=new Set();
  const enough=()=>new Set(usable([...choices.values()]).map(t=>t.title)).size>=6;
@@ -302,7 +307,7 @@ async function keywordTitles(h,id,exclude){
   const path='/statuses?count='+count+'&with_replies=1'+(cursor?'&cursor='+encodeURIComponent(cursor):'');
   const feed=await read(path,false,false,2300);
   diag.push([feed.http??feed.code,feed.results?.length,Object.keys(feed).slice(0,6)]);
-  if(restricted(feed))return {titles:[],phrases:[]};
+  if(restricted(feed))return {restricted:true,titles:[],phrases:[]};
   if([401,403].includes(feed.http??feed.code))break;
   if(!feed.results?.length){
    if(!page&&feed.http!==429){count=20;continue}
@@ -332,17 +337,17 @@ async function keywordTitles(h,id,exclude){
   if(titleCache.size>=300)titleCache.delete(titleCache.keys().next().value);
   titleCache.set(key,{exp:Date.now()+60000,choices:list})
  }
- return dealTitles({},usable(list))
+ return dealTitles({},usable(list),true)
 }
 async function backgroundTitles(h,id){
  const key=h+'|'+id,old=titleCache.get(key);
- if(old?.exp>Date.now())return dealTitles({},old.choices);
+ if(old?.exp>Date.now())return dealTitles({},old.choices,true);
  const author={screen_name:h,id},choices=new Map(),read=reader(h,'');
  let cursor='',pages=0,count=20,total=0,retries=0
  const seen=new Set(),start=Date.now()
  while(total<1000&&pages<12&&Date.now()-start<4200&&pauseUntil<=Date.now()){
    const feed=await read('/statuses?count='+Math.min(count,1000-total)+'&with_replies=1'+(cursor?'&cursor='+encodeURIComponent(cursor):''),false,false,2100)
-   if(restricted(feed)||[401,403].includes(feed.http??feed.code))return {titles:[],phrases:[]}
+   if(restricted(feed)||[401,403].includes(feed.http??feed.code))return {restricted:true,titles:[],phrases:[]}
    if(!feed.results?.length){if(!pages&&feed.http===0&&retries++===0)continue;if(count>20&&feed.http===400){count=20;continue}break}
    const rows=feed.results.slice(0,1000-total)
    collectTitles(author,rows,choices);total+=rows.length;pages++
@@ -364,7 +369,7 @@ async function backgroundTitles(h,id){
     collectTitles(author,[{id:String(e.id),author,text}],choices)
    }
  }
- const list=[...choices.values()],result=dealTitles({},list);
+ const list=[...choices.values()],result=dealTitles({},list,true);
  if(result.titles.length===6){
    if(titleCache.size>=300)titleCache.delete(titleCache.keys().next().value);
    titleCache.set(key,{exp:Date.now()+60000,choices:list})

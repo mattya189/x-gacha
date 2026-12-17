@@ -24,7 +24,8 @@ global.fetch=async input=>{
  if(h==='deleted')return Response.json({reason:'suspended'},{status:404});
  return Response.json(post?{tweet:{author:user,id:tail,text:'猫の冒険',likes:12,views:110,replies:3,reposts:2}}:{user})
 }
-const call=(k,obj)=>app.fetch(new Request('https://test/api/x',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:token(k),...obj})}),env,{waitUntil:p=>Promise.resolve(p).catch(console.error)});
+const background=[]
+const call=(k,obj)=>app.fetch(new Request('https://test/api/x',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:token(k),...obj})}),env,{waitUntil:p=>background.push(Promise.resolve(p).catch(console.error))});
 async function ask(k,a,p={},expected=200){
  const res=await call(k,{a,...p}),v=await res.json();assert.equal(res.status,expected,a+': '+JSON.stringify(v).slice(0,240));return v
 }
@@ -162,6 +163,8 @@ assert.equal((await ask('b','state')).credit,prior.credit)
 
 console.log('Interrupted draw, stale reply, navigation, receipt recovery and late debit protection OK')
 
+// Let the previous transport finish its asynchronous title requests before swapping mocks.
+await Promise.all(background)
 // Requests use only the public profile and the fixed X image host.
 const urls=[]
 global.fetch=async input=>{

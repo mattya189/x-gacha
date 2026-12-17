@@ -274,6 +274,71 @@ function verified(raw,lv=0,mods=[],fair=false,plan={},unit={}){
  const result=compactArena({...v,moveset,strategy:plan.strategy,ultimate:plan.ultimate,timing:plan.timing,priorities:unit.priorities,rulesAI:Array.isArray(unit.rulesAI)?unit.rulesAI.filter(Array.isArray):[]});
  result.postIds=moveset.map((m,i)=>!mods[i]?raw.titles?.[i]?.id||null:null);return result
 }
+// Jobs contain only a card ID. Resolve ownership, removals and edits at execution.
+async function titleWork63(db,cid,blocked,manual=false){
+ const q=(s,...v)=>db.prepare(s).bind(...v),now=Date.now()
+ const drop=()=>q('DELETE FROM xtitle_job WHERE cid=?',cid).run()
+ if(manual)await q('INSERT OR IGNORE INTO xtitle_job(cid,due) VALUES(?,?)',cid,now).run()
+ const lease=now+35000
+ const job=await q('UPDATE xtitle_job SET due=? WHERE cid=? AND due<=? RETURNING tries',lease,cid,now).first()
+ if(!job)return
+ const v=await q('SELECT handle,stats,moves FROM xcard WHERE cid=? AND deleted=0',cid).first()
+ if(!v||blocked.has(v.handle))return drop()
+ const raw=JSON.parse(v.stats),mods=JSON.parse(v.moves),h=v.handle,xid=raw.xid||'',key=h+'|'+xid
+ const fixed=Array.from({length:6},(_,i)=>raw.named&&raw.titles?.[i]||null)
+ const missing=()=>fixed.some((t,i)=>!t&&!mods[i])
+ if(!missing())return drop()
+ const saved=xid&&await q('SELECT choices FROM xtitle_cache WHERE author=? AND expires>?',key,now).first()
+ const pool=new Map()
+ const add=list=>{for(const t of list||[])if(t?.title&&!unsafeText(t.title)&&!blocked.has('post:'+t.id))pool.set(t.id,t)}
+ if(saved)add(JSON.parse(saved.choices))
+ add(raw.titles);add(raw.phrases)
+ const eligible=()=>[...pool.values()].filter(t=>String(t.id)!==raw.discoveryPost&&t.id!==raw.rarePost?.id)
+ let received=0
+ if(!saved||new Set(eligible().map(t=>t.title)).size<6){
+  const r=raw.deepTitles?await keywordTitles(h,xid,raw.discoveryPost||''):await backgroundTitles(h,xid)
+  if(r.restricted){await q('DELETE FROM xtitle_cache WHERE author=?',key).run();return drop()}
+  received=r.received63||0
+  add(r.titles);add(r.phrases)
+  if(xid&&pool.size)await q('INSERT OR REPLACE INTO xtitle_cache(author,expires,choices) VALUES(?,?,?)',key,now+3600000,JSON.stringify([...pool.values()].slice(-60))).run()
+ }
+ const taken=new Set([...fixed,raw.rarePost].filter(Boolean).map(t=>t.title))
+ const choices=eligible().filter(t=>!taken.has(t.title))
+ const draw=dealTitles({},choices,true),names=[...draw.titles,...draw.phrases]
+ for(let i=0;i<6;i++)if(!fixed[i]&&!mods[i])fixed[i]=names.shift()||null
+ raw.titles=fixed;raw.named=true;raw.titleCount63=Math.max(raw.titleCount63||0,received,eligible().length)
+ if(!raw.rarePost&&raw.unique>0&&raw.unique<=400&&names.length)raw.rarePost=names.shift()
+ raw.phrases=names.slice(0,14)
+ const due=Date.now()+[10000,60000,300000,1800000,21600000][Math.min(4,job.tries)]
+ raw.retryNamesAt=missing()?due:0
+ const out=await q('UPDATE xcard SET stats=? WHERE cid=? AND stats=? AND moves=? AND deleted=0',JSON.stringify(raw),cid,v.stats,v.moves).run()
+ if(!out.meta.changes)return
+ if(!missing())return drop()
+ await q('UPDATE xtitle_job SET tries=tries+1,due=? WHERE cid=? AND due=?',due,cid,lease).run()
+}
+async function titleDrain63(db,blocked,ids){
+ const start=Date.now()
+ const work=async list=>{
+  const pending=[...list]
+  await Promise.all(Array.from({length:Math.min(3,list.length)},async()=>{
+   while(pending.length&&Date.now()-start<20000){
+    try{await titleWork63(db,pending.shift(),blocked)}catch(e){console.warn('title retry',e.name)}
+   }
+  }))
+ }
+ const due=async()=> (await db.prepare('SELECT cid FROM xtitle_job WHERE due<=? ORDER BY due LIMIT 4').bind(Date.now()).all()).results.map(r=>r.cid)
+ if(ids.length)await work(ids)
+ else await work(await due())
+ await db.prepare('DELETE FROM xtitle_cache WHERE author IN (SELECT author FROM xtitle_cache WHERE expires<=? LIMIT 30)').bind(Date.now()).run()
+ if(ids.length&&Date.now()-start<14500){
+  const next=await db.prepare('SELECT MIN(due) AS at FROM xtitle_job WHERE cid IN ('+ids.map(()=>'?').join(',')+')').bind(...ids).first()
+  if(next?.at&&next.at-start<16500){
+   await waitMs(Math.max(0,next.at-Date.now()+50))
+   await work(ids)
+  }
+ }
+}
+
 async function xService(req,env,ctx){
  requireX(req.method==='POST'&&req.headers.get('Content-Type')?.includes('application/json'));
  const body=await req.text();requireX(body.length<32000);
@@ -288,6 +353,7 @@ async function xService(req,env,ctx){
  const readReceipt=async op=>JSON.parse((await one('SELECT payload FROM xreceipt WHERE owner=? AND op=?',owner,op))?.payload||'null');
  const self=()=>({edge:w.edge,now,day,wk,owner,hidden:[...blocked].map(xHash),proof:'XG-'+owner.slice(0,12),credit:w.coins});
  if(a==='state'){
+  if(ctx?.waitUntil)ctx.waitUntil(titleDrain63(db,blocked,[]).catch(()=>{}))
   const fate=await readReceipt('day'+day);
   return redactX({...self(),fate:fate&&visibleX(fate.items,blocked)?fate:null},blocked)
  }
@@ -356,13 +422,15 @@ async function xService(req,env,ctx){
   if(ranked)for(const u of items){
     const {phrases,pendingTitles,...raw}=u;
     batch.push(q('INSERT OR IGNORE INTO xcard(cid,owner,wk,handle,stats) SELECT ?,?,?,?,?'+cond,u.cid,owner,wk,u.handle.toLowerCase(),JSON.stringify(raw),owner,drawLock))
+    if(u.live)batch.push(q('INSERT OR IGNORE INTO xtitle_job(cid,due) SELECT ?,?'+cond,u.cid,now,owner,drawLock))
   }
   await db.batch(batch);w=await wallet();
   const settled=await readReceipt(op);requireX(settled,'別の抽選が先に完了しました。もう一度確認してね',409);
   if(ctx?.waitUntil)ctx.waitUntil(run("DELETE FROM xreceipt WHERE rowid IN (SELECT rowid FROM xreceipt WHERE at<? AND (length(op)=32 OR op LIKE 'day%' OR op LIKE 'stop:%') LIMIT 30)",now-86400000*3));
+  if(ctx?.waitUntil)ctx.waitUntil(titleDrain63(db,blocked,settled.items.filter(u=>u.live&&u.cid).map(u=>u.cid)).catch(()=>{}))
   return redactX({...self(),...settled},blocked)
  }
- return redactX(await community({p,a,owner,now,day,wk,db,q,one,all,run,w,blocked,env,self,readReceipt}),blocked)
+ return redactX(await community({p,a,owner,now,day,wk,db,q,one,all,run,w,blocked,env,self,readReceipt,ctx}),blocked)
 }
 
 function duelX(cards,seed,opt={}){
@@ -379,7 +447,7 @@ function draftPool(day,blocked){
  return out
 }
 const visibleX=(cards,blocked)=>cards.every(u=>!blocked.has(u.handle.toLowerCase()))
-async function community({p,a,owner,now,day,wk,db,q,one,all,run,w,blocked,env,self,readReceipt}){
+async function community({p,a,owner,now,day,wk,db,q,one,all,run,w,blocked,env,self,readReceipt,ctx}){
  const {id}=p,h=String(p.handle||'').trim().replace(/^@/,'').toLowerCase(),reqid=xID();
  const entry=async(kind,id2=id)=>{
   requireX(xKey(id2));const v=await one('SELECT * FROM xentry WHERE id=? AND kind=? AND hidden=0',id2,kind);
@@ -424,26 +492,16 @@ async function community({p,a,owner,now,day,wk,db,q,one,all,run,w,blocked,env,se
   return {ok:true}
  }
  if(a==='names'){
-  const v=await myCard(id),raw=v.raw,handle=v.handle,xid=raw.xid||'';
-  const repair=raw.named&&Array.from({length:6},(_,i)=>!raw.titles?.[i]&&!v.mods[i]).some(Boolean)
-  if(!raw.named||repair&&(!raw.retryNamesAt||now>=raw.retryNamesAt)){
-   const result=raw.deepTitles?await keywordTitles(handle,xid,raw.discoveryPost||''):await backgroundTitles(handle,xid);
-   const pool=new Map(),used=new Set(),fixed=repair?Array.from({length:6},(_,i)=>raw.titles?.[i]||null):Array(6).fill(null);
-   for(const t of [...fixed,raw.rarePost])if(t){used.add(t.id);used.add(t.title)}
-   for(const t of [...(result?.titles||[]),...(result?.phrases||[]),...(raw.titles||[]),...(raw.phrases||[])]){
-    if(t&&(used.has(t.id)||used.has(t.title)))continue;
-    if(!t?.title||pool.has(t.title)||String(t.id)===raw.discoveryPost||unsafeText(t.title)||blocked.has('post:'+t.id))continue;
-    pool.set(t.title,t);used.add(t.id)
-   }
-   const names=[...pool.values()];
-   raw.titles=fixed.map((t,i)=>t||(repair&&v.mods[i]?null:names.shift()||null));raw.named=true;
-   if(!raw.rarePost&&raw.unique>0&&raw.unique<=400&&names.length)raw.rarePost=names.shift();
-   raw.phrases=names.slice(0,14);raw.retryNamesAt=now+10000;
-   console.log('slot names',raw.titles.filter(Boolean).length,repair?'repair':'new');
-   await run('UPDATE xcard SET stats=? WHERE cid=? AND owner=? AND stats=?',JSON.stringify(raw),id,owner,v.stats)
+  const v=await myCard(id)
+  if(!v.raw.named||Array.from({length:6},(_,i)=>!v.raw.titles?.[i]&&!v.mods[i]).some(Boolean)){
+   const task=titleWork63(db,id,blocked,true)
+   ctx?.waitUntil?.(task.catch(()=>{}))
+   await task
   }
-  const fresh=(await myCard(id)).raw;
-  return {rarePost:fresh.rarePost&&!blocked.has('post:'+fresh.rarePost.id)?fresh.rarePost:null,titles:(fresh.titles||[]).map(t=>t&&!blocked.has('post:'+t.id)?t:null),phrases:(fresh.phrases||[]).filter(t=>t&&!blocked.has('post:'+t.id))}
+  const fresh=(await myCard(id)).raw
+  const job=await one('SELECT due,tries FROM xtitle_job WHERE cid=?',id)
+  return {titleCount63:fresh.titleCount63||0,busy63:!!job&&job.due>Date.now()&&job.due!==fresh.retryNamesAt,
+   after63:job?Math.max(1000,job.due-Date.now()):0,rarePost:fresh.rarePost&&!blocked.has('post:'+fresh.rarePost.id)?fresh.rarePost:null,titles:(fresh.titles||[]).map(t=>t&&!blocked.has('post:'+t.id)?t:null),phrases:(fresh.phrases||[]).filter(t=>t&&!blocked.has('post:'+t.id))}
  }
  if(a==='audit'){
   requireX(Array.isArray(p.posts)&&p.posts.length<=7&&xHandle(h));

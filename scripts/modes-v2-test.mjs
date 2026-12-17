@@ -13,7 +13,7 @@ const mock=async path=>{
   const n=pages++;return Response.json({items:Array.from({length:100},(_,i)=>({id:String(100000000+n*100+i),title:'返信'+(n*100+i)})),cursor:'page'+(n+1)})
  }
 };
-const fn=Function('document','localStorage','pool','setTimeout','fetch',read('engine.js')+'\n'+read('ui.js')+'\n'+read('online.mjs')+'\nreturn {data,act,card,advance,createBattle,makeBoss,ability,tierOf,draftNumbers,arenaAPI,arenaCard,packTeam,day:dateKey,b:()=>battle,rolesOf,sampleTexts,towerMenu};');
+const fn=Function('document','localStorage','pool','setTimeout','fetch',read('engine.js')+'\n'+read('ui.js')+'\n'+read('online.mjs')+'\nreturn {draw,data,act,card,advance,createBattle,makeBoss,ability,tierOf,draftNumbers,arenaAPI,arenaCard,packTeam,day:dateKey,b:()=>battle,rolesOf,sampleTexts,towerMenu};');
 const g=fn(doc,{getItem:()=>null,setItem(){}},pool,(cb,ms)=>{if(ms===750)cb()},mock);
 const odds=Array(6).fill(0);
 for(let i=0;i<10000;i++)odds[g.tierOf(g.draftNumbers([i])[0])]++;
@@ -48,7 +48,7 @@ for(let i=0;i<110;i++){
  finish(b)
 }
 console.log({odds,bosses:signatures.size,wins,stacks});
-await g.act('sample10');g.act('battle');g.act('plans');g.act('auto:0');g.act('battle');
+await g.draw(10,'',true);g.act('battle');g.act('plans');g.act('auto:0');g.act('battle');
 assert.match(app.innerHTML,/アリーナ/);
 g.act('tower');await g.act('climb');g.act('skip');g.act('report');g.act('rematch');
 assert.ok(!g.data.run?.picks);

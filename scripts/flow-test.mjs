@@ -1,3 +1,4 @@
+// Regression tests for the old local draw and ID path. Worker draws are tested by service-test.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 let now=Date.now();
@@ -36,7 +37,7 @@ await fight(g,true);
 assert.equal(g.data.wins,0);assert.deepEqual(g.data.box,{});
 for(let j=1;j<=10;j++){
  const prev=g.results().map(d=>d.author);
- now+=60000;await g.act('pull10');
+ now+=60000;await g.draw(10);
  assert.equal(g.data.draws,10*j);assert.equal(g.loading(),false);assert.equal(g.screen(),'result');
  assert.equal(new Set(g.results().map(d=>d.author)).size,10);
  assert.ok(g.results().every(d=>!prev.includes(d.author)&&g.data.box[d.h].live));
@@ -53,11 +54,11 @@ g.act('drop:'+old);assert.equal(Object.keys(g.data.box).length,count-1);g.act('u
 g.act('book:0');g.act('book:1');g.act('close');
 
 await fight(g,false);
-now+=60000;state='wait';const drawing=g.act('pull10');assert.ok(g.loading());
+now+=60000;state='wait';const drawing=g.draw(10);assert.ok(g.loading());
 g.act('battle');g.act('start');assert.equal(g.screen(),'fight');
 release(Response.json({handles:[]}));await drawing;
 assert.equal(g.screen(),'fight');assert.equal(g.data.draws,100);
-g.act('finish');state='outage';now+=60000;await g.act('pull10');
+g.act('finish');state='outage';now+=60000;await g.draw(10);
 assert.equal(g.screen(),'home');assert.equal(g.data.draws,100);assert.equal(g.data.history100.length,100);state='ok';
 await fight(g,false);
 const api=Function('fetch',read('server.mjs').replace('export default','return'))(async url=>{
@@ -73,7 +74,7 @@ for(const u of Object.values(save.box)){u.rules=2;u.skills=[];u.pass=[]}
 store.set('tgb.m189.v1',JSON.stringify(save));
 g=run(mock);assert.equal(g.data.team.length,4);assert.deepEqual(g.data.team.slice(0,3),save.team);
 assert.equal(g.data.wins,31);assert.equal(g.data.box[old].skills.length,3);
-now+=60000;await g.act('pull10');
+now+=60000;await g.draw(10);
 const first=g.results()[0].h;g.act('trash:'+first);g.act('drop:'+first);
 assert.equal(g.results().filter(d=>!d.dropped).length,9);
 g.act('undoDrop');assert.equal(g.results().filter(d=>!d.dropped).length,10);
@@ -85,10 +86,10 @@ const chain=run(async url=>{
  if(++attempts>10)return new Response('',{status:503});
  return Response.json({...pool[0],handle:new URL(url,'https://test').searchParams.get('id'),live:true})
 });
-await chain.act('pull10');
+await chain.draw(10);
 const original=chain.data.history100.slice();
 for(let i=2;i<=5;i++){
- now+=60000;await chain.act('pull10');
+ now+=60000;await chain.draw(10);
  assert.equal(chain.data.draws,10);
  assert.equal(chain.screen(),'home');
  assert.deepEqual(chain.data.history100,original);
@@ -108,31 +109,31 @@ function mockProfile(path){
  return Response.json({...pool[0],handle:new URL(path,'https://game.test').searchParams.get('id'),live:true})
 }
 let test=run(timed);
-await test.act('pull1');
+await test.draw(1);
 assert.equal(test.data.draws,1);
-assert.match(test.app.innerHTML,/あと2秒/);
+assert.equal(test.data.cooldowns.normal-now,2000);
 test=run(timed);
-assert.match(test.app.innerHTML,/あと2秒/);
-await test.act('pull10');await test.act('sample10');
+assert.equal(test.data.cooldowns.normal-now,2000);
+await test.draw(10);await test.draw(10,'',true);
 assert.equal(requests,2);
 await test.draw(1,'target');
 assert.equal(test.data.draws,2);
 test.act('home');
-assert.match(test.app.innerHTML,/あと60秒/);
-now+=1999;await test.act('pull1');assert.equal(test.data.draws,2);
+assert.equal(test.data.cooldowns.direct-now,60000);
+now+=1999;await test.draw(1);assert.equal(test.data.draws,2);
 now++;delay=0;
-await test.act('pull10');
+await test.draw(10);
 assert.equal(test.data.draws,3); // one out of ten still counts as success
 test=run(timed);
 await test.draw(1,'other');assert.equal(test.data.draws,3);
 test.act('battle');test.act('start');now+=58000;test.act('skip');test.act('finish');
-test.act('home');assert.match(test.app.innerHTML,/あと2秒/);
+test.act('home');assert.equal(test.data.cooldowns.normal-now,2000);
 fail=true;await test.draw(1,'other');assert.equal(test.data.draws,3);
 fail=false;await test.draw(1,'other');assert.equal(test.data.draws,4);
 now+=2000;fail=true;
-await test.act('pull1');assert.equal(test.data.draws,4);
-fail=false;await test.act('pull1');assert.equal(test.data.draws,5);
-assert.match(test.app.innerHTML,/あと10秒/);
+await test.draw(1);assert.equal(test.data.draws,4);
+fail=false;await test.draw(1);assert.equal(test.data.draws,5);
+assert.equal(test.data.cooldowns.normal-now,10000);
 console.log('Single, multi, ID, battle, reload, partial success, immediate failure retry passed');
 const clocks=read('ui.js').split('// Deadlines')[1].split('function secondsLeft')[1].split('document.addEventListener')[0];
 const caption={},button={dataset:{clock:'normal'},querySelector:()=>caption};

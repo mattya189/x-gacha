@@ -191,6 +191,7 @@ function bonus(units,u,j,passive,mark){
  }
 }
 function revive(v,mark){
+ if(!v.life&&v.xSurvive){v.life=1;v.xSurvive=false;mark(v,"◆致死回避");return}
  if(!v.life&&!v.used&&(hasP(v,11)||hasP(v,14)||aura(v,7)||v.boosts?.rebirth)){
    v.life=max(1,round(v.hp*(hasP(v,11)||hasP(v,14)?.3:aura(v,7)/100||.25)));v.reborn=v.used=true;
    if(hasP(v,14)){v.atk*=1.5;v.def*=.6}mark(v,'◆復活');return
@@ -230,7 +231,7 @@ function quickCard(raw,day,override){
  const learned=raw.drawIds;
  const skills=(learned?.[0]||cycles(seeds.slice(0,3))).map(i=>ability(i)),pass=override||(learned?.[1]||cycles(seeds.slice(3))).map(i=>ability(i,true));
  const base=(n,k)=>round(n*(1+(pass.find(x=>x.k===k)?.val||0)/100));
- return {...raw,day,rules:3,skills,pass,seeds,rarity:0,hp:base(475,1),atk:base(92,0),def:base(87,3),int:base(95,2),spd:base(60,4)}
+ return {...raw,day,rules:3,skills,pass,seeds,rarity:0,crit:7,sup:100,res:8,hp:base(475,1),atk:base(92,0),def:base(87,3),int:base(95,2),spd:base(60,4)}
 }
 
 // Only for cards with no total post count. Never infer or store a fake post count.
@@ -253,12 +254,15 @@ function card(raw,day=Date.now(),override){
  const skills=(learned?.[0]||cycles(seeds.slice(0,3))).map(i=>ability(i)),pass=override||(learned?.[1]||cycles(seeds.slice(3))).map(i=>ability(i,true));
  let val=k=>(pass.find(s=>s.k===k)?.val||0)/100;
  let log=v=>Math.log10(1+v),rarity=[300,1000,5000,25000,100000].filter(n=>f>=n).length;
- const speed=raw.posts==null?(raw.profileSpeed??profileSpeed(raw,days)):32+36*log(p/max(1,days));
- return {...raw,...(raw.posts==null?{profileSpeed:speed}:{}),rules:3,day,days,ratio,rarity,skills,pass,seeds,
-  atk:round((29+16*log(f))*(1+val(0))),def:round((m==null?87:37+15*log(m))*(1+val(3))),
-  int:round((47+13*min(6,log(ratio))+53*log(e/100))*(1+val(2))),
-  hp:round((246+log(f)*25+Math.sqrt(min(25,days/365))*50)*(1+val(1))),
-  spd:round(speed*(1+val(4)))};
+ const speed=raw.posts==null?(raw.profileSpeed??profileSpeed(raw,days)):36+32*log(p/max(1,days));
+ const age=Number.isFinite(days)?min(5,Math.sqrt(days/365)):2.5;
+ const engagement=er==null?0.6:min(1.5,log(max(0,er)));
+ const followers=f==null?3:min(7,log(f));
+ return {...raw,...(raw.posts==null?{profileSpeed:speed}:{}),rules:4,day,days,ratio,rarity,skills,pass,seeds,
+  atk:round((72+6.5*followers)*(1+val(0))),def:round((m==null?87:62+8*min(6,log(m)))*(1+val(3))),
+  int:round((75+min(15,3*log(ratio||0))+34*engagement)*(1+val(2))),
+  hp:round((417+followers*9+age*20)*(1+val(1))),spd:round(max(46,min(109,speed))*(1+val(4))),
+  crit:round(3+engagement*8),sup:round(80+40*min(1,max(0,raw.replyRate??.5))),res:round(4+age*3)};
 }
 const mod=(u,k)=>(u.pass.find(s=>s.k===k)?.val||0)/100;
 const alive=u=>u.life>0, basic={k:-1,name:'通常攻撃',to:'foe',cost:0,val:100},block={k:-2,name:'防御',to:'self',cost:0,val:0};
@@ -387,9 +391,9 @@ function execute(us,cmd,mark){
  const before=enemies(us,u).length,hit=new Set(),broken=new Set();
  u.mp=min(8,u.mp-a.cost+(k<0?k===-1?2:3:0));
  if(cmd.slot>=0)u.cd[cmd.slot]=a.ct+1;
- const heal=(v,x)=>{if(alive(v)){const amount=healAmount(v,x);let n=min(v.hp-v.life,amount);
+ const heal=(v,x)=>{if(alive(v)){const amount=healAmount(v,x*(u.sup??100)/100);let n=min(v.hp-v.life,amount);
  if(v.boosts?.overflow)v.shield=min(v.hp,v.shield+amount-n);v.life+=n;u.healing+=n;if(n)mark(v,'+'+n)}};
- function shield(v,x){v.shield=min(v.hp,max(v.shield,round(x)));mark(v,'防壁')}
+ function shield(v,x){v.shield=min(v.hp,max(v.shield,round(x*(u.sup??100)/100*(u.rule===21?1.6:1))));mark(v,'防壁')}
  function down(v,n){
   if(!alive(v))return 0;
   n=max(1,round(n));let sub=min(n,v.shield);v.shield-=sub;
@@ -436,11 +440,14 @@ function execute(us,cmd,mark){
   if(k===38)v.shield=0;
   for(let t=0;t<(k===39?3:k===13||k===49?2:1)&&alive(v)&&alive(u);t++){
     if(hasP(v,7)&&!v.blocked&&!wide(a)){v.blocked=true;mark(v,'◆鍵垢');break}
-    const critical=hasP(u,18)&&turn%5===0||dice()<(.055+mod(u,17)+(u.boosts?.crit||0))*(hasP(u,4)?.5:1);
+    const critical=hasP(u,18)&&turn%5===0||dice()<((u.crit??7)/100+mod(u,17)+(u.boosts?.crit||0))*(hasP(u,4)?.5:1);
     if(critical)cmd.crit=true;
     let pow=k===11?u.atk+u.int:k===37?u.def:[1,5,9,14,15,17,22,24,27,36,40,48,50,56].includes(k)||k===49&&t?u.int:u.atk;
     const ratios={20:105,21:155,22:92,23:109,24:103,25:113,26:124,27:142,35:64,36:105,37:104,38:140,39:57,40:85,41:98,47:143,48:119,49:98,50:70,54:110,56:132,59:76};
     let amp=1+(u.buff?u.boost:0)+(u.debuff?-.2:0)+(v.f!=null&&u.f!=null&&v.f>u.f?mod(u,6):0)+(turn===1?mod(u,7):0)+mod(u,k===-1?10:11)+(a.to==='foes'?mod(u,12):0)+(u.life*2<=u.hp?mod(u,13):0)+(turn>=3?mod(u,19):0);
+    if(u.awake>0)amp*=1.28;
+    if(u.rule===22&&k===-1||u.rule===23&&k>=0||u.rule===26&&u.life<=u.hp*.4)amp*=1.55;
+    if(u.rule===27)amp*=1+v.def/210;
     if((k===47&&u.front)||(k===48&&!u.front))amp*=1.4;
     if(k===59&&multiple<=2)amp*=1.6;
     if(v.front)amp*=.90;
@@ -462,7 +469,7 @@ function execute(us,cmd,mark){
     if(critical)mark(v,'会心');
     const hurt=down(v,dmg);heal(u,hurt*(mod(u,14)+(k===15?.5:0)));if(hurt&&mod(v,8)){cmd.reflector=v;down(u,hurt*mod(v,8))}
   }
-  if(alive(v)){
+  if(alive(v)&&v.rule!==16){
     if(k===7||k===41){v.weak=2;mark(v,'防御↓')}
     if(k===5||k===36){v.mute=1;mark(v,'封印')}
     if(k===14||k===25){v.debuff=2;mark(v,'攻撃↓')}
@@ -473,7 +480,7 @@ function execute(us,cmd,mark){
   if(k===54)gauge(u,250)
  }
  for(const v of hit){v.hitCount++;
-   if(aura(v,3)||v.link==='共闘反撃'&&mate(us,v)||v.fx[9])strike(v,u,(aura(v,3)+15)*(v.boosts?.counter||1),mark);
+   if(v.rule===24||aura(v,3)||v.link==='共闘反撃'&&mate(us,v)||v.fx[9])strike(v,u,(aura(v,3)+15)*(v.boosts?.counter||1),mark);
    react(us,v,'hit',a,mark)}
  for(const v of broken)react(us,v,'broken',a,mark);
  if(!alive(u))return;
@@ -486,7 +493,7 @@ function execute(us,cmd,mark){
 }
 function setupBattle(cards,opt){
  const us=cards.map(unit);
- const b={us,opt,buzz:[0,0],previous:[],step:0,result:null,history:[],last:null};
+ const b={us,opt,buzz:[0,0],previous:[],events:0,step:0,result:null,history:[],last:null};
  equip(b);
  for(const u of mix(us))react(us,u,'open',null,(v,x)=>b.history.push('@'+v.handle+' '+x));
  return b
@@ -507,6 +514,7 @@ function nextStep(b){
  const u=pick(up.filter(v=>v.gauge>=999.99999));
  u.gauge=0;u.moves++;b.step++;u.pressure=1+max(0,b.step-60)*.025;
  const hits={},mark=(v,x)=>{
+  if(++b.events>12000)return;
   if(x.startsWith('−'))v.taken+=Number(x.slice(1))||0;
   if(x.startsWith('◆'))b.badges.push(v.i);
   (hits[v.i]??=[]).push(x)
@@ -526,6 +534,15 @@ function nextStep(b){
  }else if(u.fx[5])mark(u,'睡眠');
  if(b.hasRare)triggerRare(b,u,cmd,mark,priorLife);
  finishStep(b,u,mark,priorLife);
+ if(b.extended)specialStep(b,u,cmd,mark,priorLife);
+ for(const v of us){
+  if(v.rule===16)unbind(v);
+  if(v.rule===25&&b.step%6===0)v.buff=v.shield=0;
+  if(v.rule===29&&b.step%9===0&&alive(v))applyState(u,v,Math.floor(dice()*9),mark);
+  if(v.rule===30&&v===u&&v.moves%2===0)v.mp=max(0,v.mp-2);
+  if(v.rule===31&&v===u&&alive(v))v.shield=min(v.hp,v.shield+35);
+  v.stacks=min(100,max(0,v.stacks));
+ }
  u.fx=u.fx.map(n=>max(0,n-1));
  for(const v of us)if(v.reborn){v.reborn=false;react(us,v,'revive',null,mark)}
  for(const k of ['weak','debuff','mute'])if(u[k])u[k]--;
@@ -537,7 +554,7 @@ function nextStep(b){
  const allies=us.filter(v=>v.side===0&&alive(v)).length,enemyCount=us.filter(v=>v.side===1&&alive(v)).length;
  if(allies===1&&enemyCount>=2)b.comeback=true;
  b.history.push(b.step+'　@'+u.handle+'　'+b.last.name+'　'+Object.entries(hits).map(([i,l])=>'@'+us[i].handle+' '+l.join(' ')).join('　'));
- b.result=win(us,b.step,b.opt.boss?160:100)
+ b.result=win(us,b.step,b.events>12000?0:b.opt.boss?160:b.opt.rule===14?35:b.opt.rule===15?145:100)
 }
 
 // Skill IDs stay stable. Every eligible number shares its tier's draw weight.
@@ -646,7 +663,7 @@ function advance(b){const was=randomSource;randomSource=b.rng;try{nextStep(b)}fi
 function healAmount(v,x){if(v.reverseHeal){v.life=max(1,v.life-round(x*.5));return 0}return round(x*(v.healFactor??1)*(v.fx?.[6]?.5:1)*(v.boosts?.heal||1))}
 function mend(u,v,n,mark){
  if(!v||!alive(v))return;
- const x=min(healAmount(v,n),v.hp-v.life);
+ const x=min(healAmount(v,n*(u.sup??100)/100),v.hp-v.life);
  if(x){v.life+=x;u.healing+=x;mark(v,'+'+x)}
 }
 function strike(u,v,n,mark,pierce=false){
@@ -655,8 +672,8 @@ function strike(u,v,n,mark,pierce=false){
  const d=min(v.life,round(n)-shield);v.life-=d;u.damage+=d;mark(v,'−'+d);revive(v,mark)
 }
 function applyState(u,v,j,mark){
- if(!v||!alive(v)||(!v.front&&dice()<.1)){if(v)mark(v,'耐性');return}
- v.source[j]=u.i;v.fx[j]=max(v.fx[j],(j===5?1:2)+(aura(u,5)?1:0));
+ if(!v||!alive(v)||(v.rule===16||dice()<((v.res??8)/100+(v.front?0:.05)))){if(v)mark(v,'耐性');return}
+ v.source[j]=u.i;v.fx[j]=max(v.fx[j],(j===5?1:2)+(aura(u,5)?1:0)+(u.rule===17?1:0));
  if(j===9)v.taunt=2;
  if(j===10)v.mute=1;
  mark(v,statusList[j]);if(aura(u,5))strike(u,v,aura(u,5),mark)
@@ -790,6 +807,7 @@ function equip(b){
  for(const v of us){
   v.special=rarePower(v);
   if(opt.rule===6&&v.special?.passive)v.special=null;
+  if(v.special?.extended)b.extended=true;
   if(v.special){b.hasRare=true;v.charge=v.special.eternal?0:[2,1][v.special.j]||0}
   v.rule=opt.rule;v.boosts={};v.link=linkName(v,mate(us,v));
   if(opt.rule===6){
@@ -797,6 +815,20 @@ function equip(b){
    v.pass=[];v.shield=0;v.link=''
   }
   if(opt.rule===4)v.mp=8;
+  if(opt.rule===11){v.spd=round(v.spd*1.3);v.gauge=v.front?180:360;v.boosts.buzz=1.3}
+  if(opt.rule===12)v.boosts.crit=.25;
+  if(opt.rule===13)v.def=round(v.def*1.6);
+  if(opt.rule===18&&v.front||opt.rule===19&&!v.front){v.atk=round(v.atk*1.3);v.int=round(v.int*1.3)}
+  if(opt.rule===20)v.boosts.heal=1.7;
+  if(opt.rule===21)v.shield=round(v.hp*.20);
+  if(opt.rule===24)v.boosts.counter=2;
+  if(opt.rule===28)v.boosts.buzz=1.8;
+  if(opt.rule===32)v.res=55;
+  if(opt.rule===33)v.boosts.follow=32;
+  if(opt.rule===34&&v.f<1000)v.atk=round(v.atk*1.45);
+  if(opt.rule===35)v.boosts.burst=2.2;
+  if(opt.rule===36)v.boosts.fire=2.2;
+  if(opt.rule===37)v.boosts.rebirth=true;
   if(opt.rule===7)v.skills=v.skills.map(a=>({...a,cost:Math.ceil(a.cost/2)}));
   if(opt.rule===10)[v.atk,v.def]=[v.def,v.atk];
   v.life=v.hp;v.shield=min(v.hp,v.shield);
@@ -930,7 +962,7 @@ function arenaCard(v){
  const clean=(n,lo,hi)=>Number.isFinite(n)?max(lo,min(hi,round(n))):lo;
  if(!v||typeof v.handle!=='string'||!/^\w{1,15}$/.test(v.handle)||!Array.isArray(v.moveset)||v.moveset.length!==6)throw Error('card');
  const c={handle:v.handle,name:String(v.name||v.handle).slice(0,70),avatar:/^https:\/\/pbs\.twimg\.com\/profile_images\/[\w.\/-]+$/.test(v.avatar)?v.avatar:'',f:clean(v.f,0,999999999),b:clean(v.b,0,999999999),posts:null,m:null,joined:'2020-01-01',day:0,ratio:0,days:0,seeds:[0,0,0,0,0,0],rental:true,arena:true,
- hp:clean(v.hp,1,2300),atk:clean(v.atk,1,450),int:clean(v.int,1,600),spd:clean(v.spd,1,450),def:clean(v.def,1,500),
+ crit:clean(v.crit??7,3,15),sup:clean(v.sup??100,80,120),res:clean(v.res??10,4,19),hp:clean(v.hp,1,2300),atk:clean(v.atk,1,450),int:clean(v.int,1,600),spd:clean(v.spd,1,450),def:clean(v.def,1,500),
  priorities:[0,1,2].map(i=>clean(v.priorities?.[i]??2,0,3)),strategy:clean(v.strategy,0,7),timing:clean(v.timing,0,3),ultimate:clean(v.ultimate,0,7),
  rulesAI:Array.isArray(v.rulesAI)?v.rulesAI.slice(0,5).map(x=>[clean(x[0],0,9),clean(x[1],0,4)]):[]};
  if(rareId(v))c.unique=v.unique;
@@ -957,12 +989,17 @@ function keywordInfo(raw){
 
 // One immutable extra trait per draw. 1..250 radiant, 251..400 eternal.
 // This ID never enters the six transferable slots or the passive-copy pool.
-function rareRoll(random=Math.random){
- const roll=Math.floor(random()*10000);
- return roll===0?251+Math.floor(random()*150):roll<=10?1+Math.floor(random()*250):0
+function rareRoll(random=Math.random,raw={}){
+ let r=Math.floor(random()*10000);
+ for(const [,start,n,prob] of formsX.slice(1)){
+   const count=round(prob*100);
+   if(r<count)return start+(start===751?xHash(raw.xid||raw.handle)%100:Math.floor(random()*n));
+   r-=count
+ }
+ return 0
 }
-function rareId(u){return Number.isInteger(u?.unique)&&u.unique>=1&&u.unique<=400?u.unique:0}
-function rareLabel(u){return rareId(u)>250?'エターナル':rareId(u)?'かがやく':''}
+function rareId(u){return Number.isInteger(u?.unique)&&u.unique>=1&&u.unique<=900?u.unique:0}
+function rareLabel(u){return formsX[formIndex(u)][0]}
 const radiances=[
  ['星穿ち','攻撃最大の敵に防壁無視の200ダメージ'],
  ['極光','敵全員に95ダメージ。火傷中ならさらに65'],
@@ -1035,12 +1072,14 @@ const releases=[
 ];
 function rarePower(u){
  const id=rareId(u);if(!id)return null;
+ if(id>400)return powerX(id);
  const eternal=id>250,passive=id>125,form=rareLabel(u);
  const i=eternal?id-251:id-1,k=eternal?i%15:i%25,j=Math.floor(i/(eternal?15:25));
- const [crest,condition,reaction,cap]=eternal?constellations[k]:shineRules[j];
+ const [crest,condition,reaction,baseCap]=eternal?constellations[k]:shineRules[j];
+ const cap=eternal?baseCap+5:baseCap;
  const [effect,text]=eternal?releases[j]:radiances[k];
  const name=eternal?'永遠の'+u.name:crest+'・'+effect;
- const desc=eternal?crest+'を味方の手番ごとに＋1。'+condition+'でさらに＋2、'+reaction+'。'+cap+'で全消費し「'+effect+'」発動。'+text+'。':condition+'。'+text+'。';
+ const desc=eternal?'解放は1戦1回。追加反応は全体6手に1回、解放後は停止。'+crest+'を味方の手番ごとに＋1。'+condition+'でさらに＋2、'+reaction+'。'+cap+'で全消費し「'+effect+'」発動。'+text+'。':condition+'。'+text+'。再発動は全体10手後、最大2回。';
  return {id:i+1,k,j,passive,eternal,cap,crest,effect,name,desc,exclusive:true,tags:[form,passive?'専用パッシブ':'専用スキル',crest,effect,'継承不可']}
 }
 function triggerRare(b,actor,cmd,mark,before){
@@ -1049,23 +1088,26 @@ function triggerRare(b,actor,cmd,mark,before){
  const damage=us.map(t=>before[t.i]>t.life),healed=us.map(t=>before[t.i]<t.life);
  const pending=[];
  for(const u of us){
-  const a=u.special;if(!a||!alive(u))continue;
+  const a=u.special;if(!a||a.extended||u.sealX>0||!alive(u))continue;
   const team=u.side===actor.side,own=u===actor,skill=cmd&&cmd.a.k>=0;
   const fs=friends(us,u),es=enemies(us,u);
   if(!es.length)continue;
   const hurt=us.some(t=>t.side===u.side&&damage[t.i]);
   if(a.eternal){
-   const bonus=[!team&&skill,hurt,fs.some(t=>healed[t.i]),team&&cmd?.targets?.length>1,!team&&es.some(hasState),team&&cmd?.a.k===-1,team&&cmd?.crit,!team&&actor.mp>=3,team&&us.some(t=>t.side===u.side&&!alive(t)),team&&b.chain>0,!team&&!actor.front,team&&fs.some(t=>t.shield),own,team&&!actor.front,damage[u.i]][a.k];
+   if(u.released)continue;
+   const bonus=b.step>=(u.nextBonus||0)&&[!team&&skill,hurt,fs.some(t=>healed[t.i]),team&&cmd?.targets?.length>1,!team&&es.some(hasState),team&&cmd?.a.k===-1,team&&cmd?.crit,!team&&actor.mp>=3,team&&us.some(t=>t.side===u.side&&!alive(t)),team&&b.chain>0,!team&&!actor.front,team&&fs.some(t=>t.shield),own,team&&!actor.front,damage[u.i]][a.k];
+   if(bonus)u.nextBonus=b.step+6;
    u.charge+=Number(team)+(bonus?2:0);
    const full=u.charge>=a.cap;
-   if(full)u.charge=0;
+   if(full){u.charge=0;u.released=true}
    if(bonus||full)pending.push({u,a,bonus,full})
   }else{
+   if((u.shones||0)>=2||b.step<(u.nextShine||0))continue;
    const act=own&&!!cmd;
    const amount=[act,act,act&&skill,act&&!support(cmd.a),act?(support(cmd.a)?2:1):0,hurt,damage[u.i],team&&skill,team?(fs.some(t=>t.life<=t.hp/2)?2:1):0,team?0:skill?2:1][a.j];
    u.charge+=Number(amount||0);
    if(u.charge>=[3,3,2,2,4,4,2,5,8,9][a.j]){
-    u.charge=0;pending.push({u,a,full:true})
+    u.shones=(u.shones||0)+1;u.nextShine=b.step+10;u.charge=0;pending.push({u,a,full:true})
    }
   }
  }
@@ -1165,7 +1207,7 @@ function encounter(roster,n,run=0,neutral=false){
   const {seeds}=card(raw,day);
   const v=card({...raw,drawIds:[draftNumbers(seeds.slice(0,3)),draftNumbers(seeds.slice(3))]},day);
   const roll=rng(),[sun,moon]=floorOdds(n);
-  if(run)v.unique=roll<moon?251+Math.floor(rng()*150):roll<moon+sun?1+Math.floor(rng()*250):0;
+  if(run)v.unique=roll<moon?251+Math.floor(rng()*150):roll<moon+sun?1+Math.floor(rng()*250):roll<moon+sun+.012?401+Math.floor(rng()*500):0;
   v.strategy=run?n%8:statMix(roster[0].accountSeed)%8;
   v.ultimate=run?Math.floor((n-1)/5)%8:statMix(roster[1].accountSeed)%8;
   for(const k of ['hp','atk','int','def','spd'])v[k]=max(1,round(v[k]*(k==='spd'||k==='def'?Math.sqrt(scale):scale)));
@@ -1198,4 +1240,107 @@ function storyTeam(cast,n,neutral=false){
   name:name||'@'+handle,handle,reacts,accountSeed:Number(seed),partial:true,storyEnemy:true
  }));
  return encounter(batch,n,0,neutral)
+}
+// Pure client/Worker definitions. All calendar boundaries are JST.
+const xCats=['全国','有名人','企業','VTuber','インフルエンサー','フォロー','フォロワー','身内','バズ','キーワード','闇鍋','トレンド'];
+const xDay=t=>Math.floor((t+32400000)/86400000),xWeek=t=>Math.floor((xDay(t)+3)/7);
+const xTickets=(edge,t)=>max(0,min(10,10-Math.ceil((edge-t)/60000)));
+const xHash=s=>{let v=2166136261;for(const c of String(s).toLowerCase())v=Math.imul(v^c.charCodeAt(0),16777619);return v>>>0}
+const xHandle=h=>typeof h==='string'&&/^[a-z0-9_]{1,15}$/i.test(h)
+const unsafeText=t=>/(?:[\w.+-]+@[\w.-]+\.[a-z]{2,}|\d(?:[ .()\-ー]*\d){6,}|〒|丁目|番地|号室|自宅|住所|電話番号|本名|生年月日|口座|パスワード|殺[すせし]|死ね|しねよ|きえろ|消えろ|自殺|晒[すし]|ブス|キモ[いす]|ゴミ人間|ガイジ|障害者|在日|差別|レイプ|fuck|nigg|faggot|\p{Cf})/iu.test(String(t).normalize('NFKC'))
+const xCategories=['珍しい特殊個体','面白い技名','意外な4体編成','下剋上','ジャンル収集','スキルコンボ','オリジン能力','ボス討伐'];
+const formsX=[['',0,0,98.74,'',''],['かがやく',1,250,.5,'✦','#ffd349'],['エターナル',251,150,.1,'∞','#ae75ff'],['覚醒',401,100,.3,'♨','#ff7742'],['反転',501,100,.2,'◩','#82efff'],['カオス',601,150,.1,'⌁','#f064df'],['オリジン',751,100,.05,'◈','#49ecc0'],['特異点',851,50,.01,'◉','#dbdbff']]
+const formIndex=u=>formsX.findLastIndex(a=>a[1]<=rareId(u));
+gameRules.push('高速開幕','会心強化','防御強化','35手決戦','145手長期戦','状態異常無効','異常延長','前衛強化','後衛強化','回復増幅','初期盾・防壁強化','通常攻撃強化','スキル強化','全員反撃','6手ごとに強化解除','低HP強化','防御貫通','バズ加速','9手ごとに混沌','MP消耗戦','行動時に盾','抵抗強化','追加攻撃','無名の反逆','爆発強化','炎上強化','全員一度蘇生','凸無効','通常個体限定')
+const typeX=[
+ ['ブレイカー','前衛','単体火力・防御貫通','反撃','エンチャンター',/単体攻撃|貫通|連撃|防御無視/],
+ ['ガーディアン','前衛','防壁で味方を守る','防御貫通','ヒーラー',/防御|防壁|盾|挑発/],
+ ['アサシン','後衛','後列を先に落とす','挑発','コントローラー',/狙撃|後衛|加速|開幕ゲージ/],
+ ['バーサーカー','前衛','瀕死から大ダメージ','集中攻撃','ガーディアン',/犠牲|HP半分|HP5%消費|HPが低|瀕死|背水/],
+ ['コントローラー','後衛','状態異常で動きを止める','浄化','アサシン',/付与|妨害|遅延|凍結|睡眠/],
+ ['ヒーラー','後衛','回復や蘇生で粘る','回復禁止','ガーディアン',/回復|復活|蘇生/],
+ ['エンチャンター','後衛','支援で火力を伸ばす','強化解除','ブレイカー',/強化|連携|相互|相方|味方全員/],
+ ['カウンター','前衛','被弾時の反撃・吸収','封印','ガーディアン',/反撃|吸収|反射|被弾/],
+ ['スタッカー','後衛','継続・蓄積で長期戦に強い','短期決戦','ヒーラー',/蓄積|継続|ターン|手ごと|行動後|ずつ|経過/],
+ ['ジャマー','後衛','強化解除・能力封印','通常攻撃','ブレイカー',/封印|解除|沈黙|MPを奪/],
+ ['トリックスター','後衛','模倣や確率で逆転','安定した速攻','コントローラー',/模倣|逆転|コピー|確率|ランダム/],
+ ['オールラウンダー','前後衛','攻守の穴を埋める','特化型の集中攻撃','ヒーラー',/$^/]
+]
+function typesOf(u){
+ const s=typeX.map(()=>0);
+ for(const a of [...u.skills,...u.pass]){
+  const t=(a.tags||[]).join(' ')+' '+a.desc;
+  typeX.forEach((row,i)=>{if(row[5].test(t))s[i]+=a.passive?2:3})
+ }
+ const sorted=s.map((v,i)=>[v,i]).sort((a,b)=>b[0]-a[0]);
+ return [sorted[0][0]===sorted[2][0]||sorted[0][0]<4?11:sorted[0][1],sorted[0][0]===sorted[2][0]?sorted[0][1]:sorted[1][0]?sorted[1][1]:11].map(i=>typeX[i][0])
+}
+// IDs identify condition + reaction pairs. One pass over a frozen event, no reaction recursion.
+const triggersX=['自身HP半分以下','味方脱落','自身3行動ごと','自身に異常','味方が会心','敵が範囲技','前衛が被弾','味方が回復','自身のMPが2以下','味方が通常攻撃'];
+const invertX=['被ダメの25%を回復','弱体を解除し攻撃+20%を2行動','敵回復分の半分を追撃（上限80）','敵の盾を最大60奪取','異常を1つ敵へ返す','敵の会心を味方バズ+18に','味方脱落を防壁90に','敵の攻撃強化を消してMP+2','敵のスキルをゲージ+140に','自身のMP不足をMP+3に'];
+const invertWhen=['被弾','攻撃か防御低下','敵回復','敵に防壁','自身に異常','敵会心','味方脱落','敵攻撃強化','敵スキル','自身のMPが2以下'];
+const pulsesX=['最低HPの敵に貫通65','敵全体に24','後衛に各40','最低HPの味方を85回復','前衛に防壁各50','最速の敵を250遅延','味方の異常を解除','敵の攻撃強化と防壁を解除','相方の全CTを1短縮・MP+2','最大HPの敵に毒2行動'];
+const oddX=['最速の敵を2手封印','現在の味方HPを前手開始時まで最大100復元','最低HPの味方のゲージを満タン','直近の味方技を60%で再演','自身に次の致死回避を1回付与'];
+const sparkX=['追撃','乱射','裏取り','治癒','防壁','減速','浄化','消去','補給','毒針','封域','回帰','先行','反響','不死'];
+function powerX(id){
+ const f=formIndex({unique:id}),i=id-formsX[f][1],j=Math.floor(i/10),k=i%10;
+ const trigger=f===4?invertWhen[k]:triggersX[k],cd=[0,0,0,8,7,6,7,12][f],limit=[0,0,0,2,4,5,4,1][f];
+ const effect=f===7?oddX[j]:f===5&&j>=10?oddX[j-10]:pulsesX[j];
+ const extra=f===3?'覚醒して次の2行動の直接火力+28%。':f===4?invertX[k]+'。':f===5?'基本65%（劣勢85%）で成功。失敗時は自身MP−1、ランダムな味方に防壁40。':f===6?'自分のゲージ+80。':'';
+ return {id,f,j,k,trigger,cd,limit,passive:true,extended:true,exclusive:true,name:formsX[f][0]+'・'+trigger+'の'+sparkX[j+(f===7?10:0)],tags:[formsX[f][0],'専用パッシブ',trigger],desc:trigger+'で発動。'+extra+effect+'。即時処理、再発動まで全体'+cd+'手、最大'+limit+'回。'}
+}
+function specialStep(b,actor,cmd,mark,before){
+ const us=b.us,tasks=[];
+ for(const u of us){
+  if(u.sealX){u.sealX--;continue}
+  if(u.awake&&actor===u)u.awake--;
+  const a=u.special;
+  if(!a?.extended||!alive(u)||u.xUses>=a.limit||b.step<(u.xNext||0))continue;
+  const fs=friends(us,u),es=enemies(us,u),team=actor.side===u.side,hurt=v=>before[v.i]>v.life,heal=v=>before[v.i]<v.life;
+  if(!es.length)continue;
+  const loss=us.some(v=>v.side===u.side&&before[v.i]>0&&!alive(v)),s=u.fx.findIndex(Boolean);
+  const matches=a.f===4?[hurt(u),u.weak||u.debuff,es.some(heal),es.some(v=>v.shield),s>=0,!team&&cmd?.crit,loss,es.some(v=>v.buff),!team&&cmd?.a.k>=0,u.mp<=2]:
+  [u.life*2<=u.hp,loss,actor===u&&u.moves%3===0,s>=0,team&&cmd?.crit,!team&&cmd?.targets?.length>1,fs.some(v=>v.front&&hurt(v)),fs.some(heal),u.mp<=2,team&&cmd?.a.k===-1];
+  if(matches[a.k])tasks.push([u,a,s])
+ }
+ for(const [u,a,s] of tasks){
+  const fs=friends(us,u),es=enemies(us,u);if(!alive(u)||!es.length||u.sealX)continue;
+  const w=weakest(fs),v=weakest(es),fast=byMax(es,t=>t.spd),buddy=mate(us,u)||u;
+  const shield=(t,n)=>{t.shield=min(t.hp,t.shield+n);mark(t,'盾+'+n)};
+  const hit=(t,n,p=false)=>strike(u,t,n,mark,p);
+  u.xNext=b.step+a.cd;u.xUses=(u.xUses||0)+1;
+  mark(u,'◆'+a.name);b.specials.push({...a,i:u.i});
+  if(a.f===3)u.awake=2;
+  if(a.f===4)switch(a.k){
+  case 0:mend(u,u,max(0,before[u.i]-u.life)*.25,mark);break;
+  case 1:u.weak=u.debuff=0;u.boost=.2;u.buff=3;break;
+  case 2:for(const t of es)hit(t,min(80,(t.life-before[t.i])*.5));break;
+  case 3:{const t=byMax(es,t=>t.shield),n=min(60,t.shield);t.shield-=n;shield(u,n);break}
+  case 4:u.fx[s]=0;applyState(u,v,s,mark);break;
+  case 5:b.buzz[u.side]=min(100,b.buzz[u.side]+18);break;
+  case 6:shield(u,90);break;
+  case 7:es.forEach(t=>t.buff=0);u.mp=min(8,u.mp+2);break;
+  case 8:gauge(u,140);break;
+  case 9:u.mp=min(8,u.mp+3)
+  }
+  if(a.f===5&&dice()>(fs.length<es.length||u.life<u.hp*.35?.85:.65)){u.mp=max(0,u.mp-1);shield(pick(fs),40);continue}
+  if(a.f===6)gauge(u,80);
+  switch(a.j+(a.f===7?10:0)){
+   case 0:hit(v,65,true);break;
+   case 1:es.forEach(t=>hit(t,24));break;
+   case 2:row(es,false).forEach(t=>hit(t,40));break;
+   case 3:mend(u,w,85,mark);break;
+   case 4:row(fs,true).forEach(t=>shield(t,50));break;
+   case 5:gauge(fast,-250);break;
+   case 6:fs.forEach(unbind);break;
+   case 7:es.forEach(t=>t.shield=t.buff=0);break;
+   case 8:shorten(buddy);buddy.mp=min(8,buddy.mp+2);break;
+   case 9:applyState(u,byMax(es,t=>t.hp),3,mark);break;
+   case 10:fast.sealX=3;fast.mute=2;break;
+   case 11:fs.forEach(t=>{t.life=min(t.hp,max(t.life,min(t.life+100,before[t.i])))});break;
+   case 12:gauge(w,1000);break;
+   case 13:if(enemies(us,u).length)echoMove(b,u,b.previous[u.side]||basic,.6,mark);break;
+   case 14:u.xSurvive=true;break
+  }
+ }
 }

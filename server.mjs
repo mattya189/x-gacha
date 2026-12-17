@@ -195,7 +195,7 @@ async function searchWindow(mode=10){
  const available=pages.filter(Boolean),entries=available.flat().slice(0,200);
  const dynamic=mode<10&&live.length>0;
  console.log('modes',mode,live.length,pages.map(p=>p?.length??-1).join(','),rows.length,rows.filter(r=>r.snippet).length);
- return {status:rows.length?'ok':available.length?'empty':'unavailable',mode,dynamic,pages:available.length,postCount:entries.length,rows,handles:rows.map(x=>x.handle.toLowerCase())}
+ return {status:rows.length?'ok':available.length?'empty':'unavailable',mode,dynamic,topic:dynamic?live[0]:null,pages:available.length,postCount:entries.length,rows,handles:rows.map(x=>x.handle.toLowerCase())}
 }
 // Only read public profiles. No user tokens, tracking, or social actions.
 const okNum=x=>Number.isSafeInteger(x)&&x>=0;
@@ -227,7 +227,7 @@ function collectTitles(author,rows,own=new Map()){
    if(typeof a?.screen_name!=='string'||a.screen_name.toLowerCase()!==h||a.protected||p.possibly_sensitive||p.sensitive||p.reposted_by||p.retweeted_status||p.reposted_status||p.is_retweet||/^RT\s+@/i.test(p.text||''))continue;
    if(author.id&&a.id&&String(author.id)!==String(a.id))continue;
    if(typeof p.id!=='string'||!/^\d{8,21}$/.test(p.id)||own.has(p.id))continue;
-   if(typeof p.text!=='string')continue;
+   if(typeof p.text!=='string'||typeof unsafeText==='function'&&unsafeText(p.text))continue;
    const clean=p.text.replace(/\r?\n/g," 。 ").replace(/https?:\/\/\S+|www\.\S+|@[A-Za-z0-9_]+/gi,' ').replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g,' ').replace(/\s+/gu,' ').trim();
    if(!/[\p{Letter}\p{Number}]/u.test(clean)||/\d[\d -]{8,}\d/.test(clean))continue;
    const title=phrase(clean);
@@ -407,15 +407,27 @@ async function lookup(h,postId){
   }
   const val={pendingTitles:true,xid:String(u.id||""),handle:u.screen_name,name:String(u.name||h).slice(0,70),f:u.followers,b:u.following,posts:u.statuses??u.tweets??null,
      m:okNum(u.media_count)?u.media_count:null,joined:new Date(u.joined).toISOString().slice(0,10),
-     n,er:views?+(100*count/views).toFixed(3):null,live:true,
+     replyRate:rows.length?rows.filter(t=>t.replying_to||t.replying_to_status||t.in_reply_to_status_id).length/rows.length:null,n,er:views?+(100*count/views).toFixed(3):null,live:true,
      avatar:/^https:\/\/pbs\.twimg\.com\/profile_images\/[0-9]+\/[\w.-]+$/.test(u.avatar_url)?u.avatar_url.replace('_normal.', '_bigger.'):''
   };
   if(cache.size>=400)cache.delete(cache.keys().next().value);
   cache.set(h,{val,choices:[...choices.values()],exp:Date.now()+60000});
   return dealTitles(val,choices.values());
 }
-export default {async fetch(req,env){
+export default {async fetch(req,env,ctx){
  const url=new URL(req.url);
+ if(url.pathname==='/robots.txt')return new Response('User-agent: *\nDisallow: /\n');
+ if(url.pathname==='/favicon.ico')return new Response(null,{status:204});
+ if(env?.DB&&req.method==='POST'&&typeof save41==='function')try{await save41(env.DB)}catch(e){console.error('snapshot',e.message);return reply({error:'データ保護中です。しばらくお待ちください。'},503)}
+ if(url.pathname==='/api/x')try{return reply(await xService(req,env,ctx))}catch(e){if(!e.status)console.warn('x-service',e.name,String(e.message).slice(0,100));return reply({error:e.status?e.message:'通信に失敗しました。同じ操作を再開できます。'},e.status||503)}
+ if(url.pathname==='/api/face'){
+  const path=url.searchParams.get('p');
+  if(!/^\/profile_images\/\d+\/[a-z0-9_-]+\.(?:jpe?g|png|webp)$/i.test(path))return reply(null,400);
+  const pic=await fetch('https://pbs.twimg.com'+path,{redirect:'error',signal:AbortSignal.timeout(4000)});
+  if(!pic.ok||!/^image\/(jpeg|png|webp)$/.test(pic.headers.get('Content-Type')))return reply(null,404);
+  return new Response(pic.body,{headers:{'Content-Type':pic.headers.get('Content-Type'),'Cache-Control':'private,max-age=300','X-Content-Type-Options':'nosniff'}})
+ }
+ if(env?.DB&&['/api/titles','/api/user','/api/boss-posts'].includes(url.pathname)&&await env.DB.prepare('SELECT 1 FROM xhide WHERE handle=?').bind((url.searchParams.get('id')||'').toLowerCase()).first())return reply({off:true,end:true});
  // Continue serving clients that still have the original rollout page open.
  if(url.pathname==='/api/story'&&req.method==='GET')return reply({count:2000,cast:JSON.parse(PAGE.split('const storyCast=')[1].split(';\nconst pool=')[0])});
  if(url.pathname==='/api/tower')return summitAPI(req,env.DB).catch(()=>reply(null,503));
@@ -453,7 +465,7 @@ export default {async fetch(req,env){
  if(url.pathname==='/machine.webp')return new Response(Uint8Array.from(atob(ART),c=>c.charCodeAt(0)),{headers:{'Content-Type':'image/webp','Cache-Control':'private,max-age=86400'}});
  if(url.pathname==='/license')return new Response(LICENSE, {headers:{'content-type':'text/plain;charset=utf-8'}});
  if(url.pathname!=='/')return new Response('',{status:404});
- return new Response(PAGE,{headers:{'Content-Type':'text/html;charset=utf-8','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'}});
+ return new Response(PAGE,{headers:{'Content-Type':'text/html;charset=utf-8','Referrer-Policy':'no-referrer','Cache-Control':'private,no-store','X-Robots-Tag':'noindex,nofollow','X-Content-Type-Options':'nosniff'}});
 }}
 
 async function drawTowerOpponents(seen=[]){

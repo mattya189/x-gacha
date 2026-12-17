@@ -6,7 +6,7 @@ const box={};
 for(let i=1;i<=13;i++)box['c.'+i]={...pool[0],name:i===13?'あ'.repeat(70):'カード'+i,handle:'test'+i,serial:i,avatar:'https://pbs.twimg.com/profile_images/1/test.png',f:i*10000,titles:[{title:'必殺技'+i,id:'123456789'}]};
 const storage={getItem:()=>JSON.stringify({format:2,draws:13,box,team:[]}),setItem(){}};
 const listeners={},nodes={};
-const doc={querySelector:q=>nodes[q]??={querySelector:doc.querySelector,addEventListener(){},close(){},showModal(){}},addEventListener:(ev,fn)=>listeners[ev]=fn};
+const doc={querySelector:q=>nodes[q]??={querySelector:doc.querySelector,addEventListener(){},close(){},showModal(){}},addEventListener:(ev,fn)=>(listeners[ev]??=[]).push(fn)};
 const g=Function('document','localStorage','pool','setTimeout',read('engine.js')+'\n'+read('ui.js')+'\nreturn {act,data,collectionItems,albumContents,page:()=>albumPage}')(doc,storage,pool,()=>0);
 g.act('box');
 const count=()=>g.albumContents().match(/class="albumCard"/g)?.length||0;
@@ -17,7 +17,7 @@ g.act('album:1');assert.equal(count(),6);
 g.act('album:1');assert.equal(count(),1);
 g.act('drop:c.1');assert.equal(g.page(),1);assert.equal(count(),6);
 g.act('undoDrop');
-const query=value=>listeners.input({target:{id:'filter',value}});
+const query=value=>listeners.input.forEach(fn=>fn({target:{id:'filter',value}}));
 query('＠test13');assert.equal(count(),1);assert.equal(g.page(),0);
 const target=g.data.box['c.13'];
 function filter(type,value){
@@ -30,7 +30,7 @@ filter('passive',target.pass[1].desc);assert.equal(count(),1);
 filter('active','#'+target.skills[1].id);assert.equal(count(),1);
 g.act('clearAlbum');assert.equal(count(),6);
 for(const value of ['old','hp','hpAsc','limit','rarity','skills','pass']){
- listeners.change({target:{id:'albumSort',value,dataset:{}}});
+ listeners.change.forEach(fn=>fn({target:{id:'albumSort',value,dataset:{}}}));
  const list=g.collectionItems();
  assert.equal(list.length,13);
  if(value==='old')assert.equal(list[0].serial,1);

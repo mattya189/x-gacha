@@ -1,14 +1,14 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 const read=f=>fs.readFileSync(f,'utf8'),source=read('engine.js'),pool=JSON.parse(read('accounts.json'));
-const g=Function(source+';return {card,rarePower,rareRoll,createBattle,advance,compactArena,arenaCard,makeBoss,triggerRare,ability}')();
+const g=Function(source+';return {formIndex,card,rarePower,rareRoll,createBattle,advance,compactArena,arenaCard,makeBoss,triggerRare,ability}')();
 const team=pool.slice(0,8).map(x=>g.card(x,1797346800000));
-const odds=[0,0,0];
+const odds=Array(8).fill(0);
 for(let i=0;i<10000;i++){
  const id=g.rareRoll(()=>(i+.5)/10000);
- odds[id>250?2:id?1:0]++
+ odds[g.formIndex({unique:id})]++
 }
-assert.deepEqual(odds,[9989,10,1]);
+assert.deepEqual(odds,[9874,50,10,30,20,10,5,1]);
 const all=new Set(),names=new Set(),fired=new Set();
 function verify(b){
  for(const v of b.us){

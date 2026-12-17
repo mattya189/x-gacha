@@ -1,0 +1,52 @@
+:root{--sky:#c9b4ff;--muted:#b6adc9;--edge:#41375b;--ink:#100d1c;--violet:#a17bff}
+body,#app{background:#0c0a12}#app{background:radial-gradient(ellipse at 74% 5%,#241839,transparent 64%),#0d0c13}
+header,nav,#modal .dtop{background:#100e18;border-color:#30293e}
+#modal{background:linear-gradient(145deg,#221b32,#100f18);border-color:#463461}
+header .brand b span,nav .active{color:#c2a5ff}
+nav .active{background:linear-gradient(#a477ff20,transparent)}nav .active:after{background:#aa84ff}
+header .round,.xMoney{border:1px solid #40374f;background:#1d182b;color:#e5dbff}
+.xMoney{border-radius:13px;gap:6px;padding:6px 10px;font-size:14px;min-height:38px;font-variant-numeric:tabular-nums}
+.xMoney i{color:#f4d37e;font-style:normal}
+#app main.home{padding:0 max(5vw,var(--l));display:grid;align-items:center;grid-template-columns:53% 47%;grid-template-rows:minmax(528px,1fr);background:radial-gradient(ellipse at 27% 48%,#352065aa,transparent 55%),#0d0b15}
+.home:after{display:none}.home .art{width:100%;height:100%;max-height:820px;align-self:center;filter:hue-rotate(39deg) saturate(.87);mask-image:radial-gradient(ellipse closest-side,#000 62%,transparent 100%)}
+.xHome{position:relative;display:grid;gap:16px;max-width:545px;width:100%;padding:28px 0;justify-self:center}
+.xLead>span{color:#c2a3ff;font:800 14px system-ui;letter-spacing:.16em}
+.xLead h1{font-weight:950;font-size:clamp(30px,3.8vw,58px);line-height:1.19;letter-spacing:-.055em;margin-top:12px;margin-bottom:16px}
+.xLead em{color:#be97ff;font-style:normal}
+.xPick,.xDest button,.xGrid button.sub{background:#201b2de6;color:#fff;border:1px solid #423752;min-height:58px;padding:12px 18px;border-radius:16px;text-align:left}
+.xPick{gap:14px;justify-content:flex-start}.xPick i{font-style:normal;color:#ccb0ff}.xPick small{margin-left:auto;color:#d8c2ff}
+.xPull,.xDest,.xGrid{display:grid;gap:12px;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}
+.xPull button{flex-direction:column;gap:2px;border:1px solid #7d5eba;background:#2a2040;color:#efe9ff;min-height:82px;border-radius:18px;font-size:clamp(17px,1.6vw,23px)}
+.xPull button.ten{color:#140b27;background:linear-gradient(120deg,#e2ceff,#ad82ff);box-shadow:0 6px 30px #8333f028;border:1px solid #d5bcff}
+.xPull small,.xDest small,.xUtil button,.xGrid small{font-size:13px}.xUtil{display:flex;justify-content:space-between;color:#d6cae8;gap:8px}
+.xUtil button{min-height:36px;padding:0 4px}.xDest{grid-template-columns:minmax(0,1.42fr) minmax(0,1fr)}
+.xDest button,.xGrid button.sub{display:flex;flex-flow:column;align-items:start;justify-content:center;gap:4px}
+.xDest svg{color:#c3a5ff;margin-bottom:5px}.xDest b{font-size:15px;line-height:1.3}.xDest small,.xGrid small{color:#c1b7d5;font-weight:500;line-height:1.45}
+.xGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-block:12px}.xGrid button.sub{white-space:normal;margin:0;width:100%;padding:13px;font-size:15px}
+.xRow{margin:10px 0;flex-wrap:wrap;gap:7px}.xRow button.sub{flex:1;min-height:43px;white-space:normal;font-size:14px}
+textarea.xInput,input.xInput,.xPanel select{width:100%;padding:12px;border-radius:12px;background:#100e1b;border:1px solid #56456c;color:white;font:16px/1.5 system-ui;margin-block:8px}
+.xCanvas canvas{max-height:41vh;max-width:100%;display:block;margin:auto}.xCanvas{text-align:center}
+#modal .sub,.sub,.modeTiles button,.slot,.reserve,.bench button,.booknav,.pagenav{background-color:#231c32;border-color:#46375d}
+#app .action.blue,#app .action.yellow,#modal .action.blue,#modal .action.yellow{background:linear-gradient(130deg,#e2ceff,#ad85ff);border-color:#d8bcff;color:#190c33;text-shadow:none}
+.xNote{padding:13px;background:#100f1e;border-radius:13px;margin:9px 0;overflow-wrap:anywhere}.xNote b{color:#ddcaff}.xNote small{display:block;line-height:1.6;color:#bdb0d6}
+.xNote progress{display:block;width:100%;accent-color:#b78bff;height:9px;margin-block:6px}
+@media(max-width:760px){
+ #app main.home{display:grid;grid-template-columns:1fr;grid-template-rows:minmax(186px,1fr) auto;padding:0 16px;background:radial-gradient(ellipse at 50% 20%,#361875,transparent 58%),#0e0c15}
+ .home .art{height:115%;max-height:none;mask-image:radial-gradient(ellipse closest-side,#000 68%,transparent 99%);min-height:0}
+ .xHome{padding:0 0 16px;gap:9px}.xLead{display:none}.xPick{min-height:49px}.xPull button{min-height:72px}
+ .xDest button{padding:11px;min-height:80px}.xDest b{font-size:14px}.xDest svg{height:17px;width:17px;margin:0}
+ .xPull,.xDest{gap:9px}.xMoney{padding:5px 7px}.xUtil{margin:-3px 0}
+ nav button{flex:1;min-width:0;padding-inline:2px;font-size:13px}
+ .xHome:before{content:'あなたのツイートが、必殺技になる。';background:linear-gradient(transparent,#0e0c15 77%);padding-top:22px;margin-top:-12px;letter-spacing:.02em;color:#f2e9ff;font-weight:800;font-size:14px;text-align:center}
+}
+@media(max-height:690px) and (max-width:760px){.xHome{gap:6px;padding-bottom:8px}.xDest button{min-height:65px}.xDest svg{display:none}.xPull button{min-height:60px}}
+.f3{--c:#ff7742}.f4{--c:#82efff}.f5{--c:#f064df}.f6{--c:#49ecc0}.f7{--c:#ede9ff}
+:is(.f3,.f4,.f5,.f6,.f7){border-color:var(--c);box-shadow:inset 0 0 20px color-mix(in srgb,var(--c) 21%,transparent)}
+.newX.form3{background:radial-gradient(ellipse at bottom,#981d07,#18080f)}.newX.form4{animation:mirror 2s}.newX.form5{animation:noise .36s steps(4) 4}.newX.form6 .ring{border-radius:15%;transform:rotate(45deg)}.newX.form7{background:radial-gradient(circle,#000 20%,#9671ff 23%,#090311 39%)}.newX.form7 i{animation-name:xGather}
+.newX.path1 .core{animation-name:xDrop}.newX.path2 .core{animation-name:feint}.newX.path3 .core{animation-name:revival}
+.newX.gentle,.newX.gentle *{animation:none!important}.newX.gentle i{display:none}
+@keyframes mirror{0%,40%{filter:invert(1);transform:scaleX(-1)}75%{filter:invert(.25)}}
+@keyframes noise{50%{translate:6px;filter:hue-rotate(40deg)}}
+@keyframes feint{0%,45%{opacity:.15;scale:.25}80%{scale:1.5}}
+@keyframes revival{30%{transform:translateY(150%) rotate(20deg);opacity:0}70%{transform:translateY(-15%);opacity:1}}
+@media(prefers-reduced-motion:reduce){.newX,.newX *{animation:none!important}}

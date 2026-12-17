@@ -187,7 +187,10 @@ global.fetch=async input=>{
  const url=new URL(input)
  if(url.hostname==='query.wikidata.org'){
   const q=url.searchParams.get('query')
-  return Response.json({results:{bindings:Array.from({length:10500},(_,i)=>({h:{value:'fixture'+i}}))}})
+  const prefix=q.includes('VALUES ?job')?'person':q.includes('P17')?'company':q.includes('P106 wd:Q17125263')?'creator':'fixture'
+  if(prefix==='person')assert(q.includes('wdt:P27 wd:Q17')&&q.includes('wdt:P31 wd:Q5'))
+  if(prefix==='company')assert(q.includes('wdt:P17 wd:Q17')||q.includes('Q1480166'))
+  return Response.json({results:{bindings:Array.from({length:10500},(_,i)=>({h:{value:prefix+i}}))}})
  }
  if(url.hostname==='raw.githubusercontent.com')return Response.json({channels:[{kind:'virtual',role:'vtuber',externals:{twitter:'fixtureV'}}]})
  assert.equal(url.hostname,'api.fxtwitter.com')
@@ -196,13 +199,14 @@ global.fetch=async input=>{
 }
 for(let i=0;i<16;i++){time+=60000;if(!(await testCall({a:'directory'})).more)break}
 const counts=(await testCall({a:'directory'})).counts
-assert(counts.every(x=>x>=10500))
-for(const cat of [1,2,3,4]){
+assert([0,1,2,3,4,14,15,16].every(c=>counts[c]>=10500))
+for(const cat of [1,2,3,4,14,15,16]){
  const last=[]
  for(let turn=0;turn<60;turn++){
   time+=600001
   const result=await testCall({a:'draw',op:id(),cat,n:10})
   for(const row of result.items){
+   if(cat>=14)assert(row.cat===cat&&row.handle.startsWith(['person','company','creator'][cat-14]))
    assert(!last.slice(-500).includes(row.handle),row.handle)
    last.push(row.handle)
   }

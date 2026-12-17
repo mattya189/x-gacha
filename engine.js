@@ -1262,7 +1262,7 @@ function storyTeam(cast,n,neutral=false){
  return encounter(batch,n,0,neutral)
 }
 // Pure client/Worker definitions. All calendar boundaries are JST.
-const xCats=['全国','有名人','企業','VTuber','インフルエンサー','フォロー','フォロワー','身内','バズ','キーワード','闇鍋','トレンド','相互フォロー','仲良し'];
+const xCats=['全国','有名人','企業','VTuber','インフルエンサー','フォロー','フォロワー','身内','バズ','キーワード','闇鍋','トレンド','相互フォロー','仲良し','日本の有名人','日本企業','YouTuber'];
 const xNetwork=c=>[5,6,12,13].includes(c);
 const xDay=t=>Math.floor((t+32400000)/86400000),xWeek=t=>Math.floor((xDay(t)+3)/7);
 const xTickets=(edge,t)=>max(0,min(10,10-Math.ceil((edge-t)/60000)));

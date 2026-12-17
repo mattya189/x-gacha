@@ -162,8 +162,8 @@ data.schema=42;data.cat??=data.mode===-2?9:0;data.edge??=0;data.lists??={};data.
 let inviteCards=[],networkTime=0,xState={},xSharing=null,xRefreshTimer,xLock=false;
 const xNow=()=>Date.now()+networkTime;
 const tickets=()=>xTickets(data.edge,xNow());
-const xIcon=['✦','◈','◇','◉','★','＋','♡','◎','✷','⌕','◒','↗','⇄','◇'];
-const xHints=['公開投稿からランダムに抽選','俳優・歌手・スポーツ選手など','企業や団体の公式アカウント','VTuber・動画配信者','公開候補のうちフォロワー1万人以上','フォロー中の人','自分のフォロワー','招待と本人確認で参加','最近の投稿にいいね1,000件以上','1〜5文字で指定','利用できるカテゴリを混ぜて抽選','日本の急上昇ワード','お互いにフォロー','最近返信し合った人'];
+const xIcon=['✦','◈','◇','◉','★','＋','♡','◎','✷','⌕','◒','↗','⇄','◇','◈','◇','▶'];
+const xHints=['公開投稿からランダムに抽選','国内外の俳優・歌手・選手など','国内外の企業・団体','VTuber・動画配信者','公開候補のうちフォロワー1万人以上','フォロー中の人','自分のフォロワー','招待と本人確認で参加','最近の投稿にいいね1,000件以上','1〜5文字で指定','利用できるカテゴリを混ぜて抽選','日本の急上昇ワード','お互いにフォロー','最近返信し合った人','日本国籍の俳優・歌手・選手など','日本の会社・株式会社','国内外の動画クリエイター'];
 const xActions={};
 
 // The account identifies the author. The serial identifies one specific draw.
@@ -1545,8 +1545,8 @@ const xRow=(...parts)=>'<div class="row xRow">'+parts.join('')+'</div>';
 const xb=(name,label,disabled=false)=>baseButton(name,label,'sub',disabled);
 const xList=(items)=>'<div class="xGrid">'+items.join('')+'</div>';
 const xText=(id,hint,v='')=>'<input class="xInput" id="'+id+'" placeholder="'+esc(hint)+'" value="'+esc(v)+'" autocomplete="off" autocapitalize="off">';
-function warmX(){if([0,1,2,3,4,8,9,11].includes(data.cat)&&!data.pendingX&&!document.hidden)apiX('warm',{cat:data.cat,mode:data.mode,word:data.keyword},31000).catch(()=>{})}
-const socialOrder=[5,6,12,13],regularOrder=[0,1,2,3,4,8,9,10,11,7];
+function warmX(){if([0,1,2,3,4,8,9,11,14,15,16].includes(data.cat)&&!data.pendingX&&!document.hidden)apiX('warm',{cat:data.cat,mode:data.mode,word:data.keyword},31000).catch(()=>{})}
+const socialOrder=[5,6,12,13],regularOrder=[0,16,1,2,3,4,8,9,10,11,7];
 async function showDirectory(){
  dialog('ガチャ候補の人数','<p id="dirStatus">名簿を確認中…</p>'+xb('xSelect','ガチャ選択へ'))
  const status=$('#dirStatus')
@@ -1554,7 +1554,7 @@ async function showDirectory(){
   try{
    const v=await apiX('directory',{},30500)
    if(!modal.open||status!==$('#dirStatus'))return
-   status.innerHTML=[1,2,3,4,0].map(c=>'<span class="rankline">'+(c===0?'全国・追加候補':c===3?'VTuber・配信者':xCats[c])+'<b>'+fmt(v.counts[c])+' 人</b></span>').join('')+'<small>重複IDを除いた候補数。全国の投稿検索分は別枠。公開状況や取得条件により実際の抽選人数は変わります。<br>出典　選定名簿・Wikidata（CC0）・VSinger &amp; Singer Tracker</small>'+(v.more&&i<21?'<br>名簿を更新中…　閉じても遊べます':'')
+   status.innerHTML=[14,15,16,1,2,3,4,0].map(c=>'<span class="rankline">'+(c===0?'全国・追加候補':c===3?'VTuber・配信者':xCats[c])+'<b>'+fmt(v.counts[c])+' 件</b></span>').join('')+'<small>重複IDを除いた候補数。日本限定はWikidataの国籍・企業情報、YouTuberは職業で分類。全国の投稿検索分は別枠。公開状況や取得条件により実際の抽選人数は変わります。<br>出典　選定名簿・Wikidata（CC0）・VSinger &amp; Singer Tracker</small>'+(v.more&&i<21?'<br>名簿を更新中…　閉じても遊べます':'')
    if(!v.more)return
   }catch{status.textContent='名簿を確認できませんでした。時間をおいて試してね。';return}
   await new Promise(done=>setTimeout(done,2600))
@@ -1563,7 +1563,7 @@ async function showDirectory(){
 function categoriesX(){
  const tiles=ids=>xList(ids.map(i=>xb('xCat:'+i,'<b>'+xIcon[i]+' '+xCats[i]+'</b><small>'+xHints[i]+'</small>')));
  dialog('ガチャを選ぶ','<div class="socialHeading">つながりガチャ<small>公開IDで候補を探す</small></div>'+tiles(socialOrder)+
-  '<div class="socialHeading">みんなのガチャ</div>'+xRow(xb('choose','全国の詳細設定 ・ 50モード'),xb('search','ID検索'))+tiles(regularOrder)+xRow(xb('xDirectory','候補の人数'),xb('rates','抽選の仕組み')))
+  '<div class="socialHeading">日本限定</div>'+tiles([14,15])+'<div class="socialHeading">みんなのガチャ</div>'+xRow(xb('choose','全国の詳細設定 ・ 50モード'),xb('search','ID検索'))+tiles(regularOrder)+xRow(xb('xDirectory','候補の人数'),xb('rates','抽選の仕組み')))
 }
 function socialMenu(c){
  const active=data.networks[c],last=active?.handle||data.networkID||'';
@@ -1800,7 +1800,7 @@ function recordDex(){
    if(rareId(u))d.forms[formIndex(u)]=(d.forms[formIndex(u)]||0)+1
   }
   d.seen[u.uid]=JSON.stringify(u.fixed.ids);
-  d.accounts[id]={name:u.name,h:u.handle,company:u.cat===2||d.accounts[id]?.company};
+  d.accounts[id]={name:u.name,h:u.handle,company:u.cat===2||u.cat===15||d.accounts[id]?.company};
   for(const a of u.skills)d.skills[a.id]=1;
   for(const a of u.pass)d.pass[a.id]=1;
   for(const t of typesOf(u))d.types[t]=1;

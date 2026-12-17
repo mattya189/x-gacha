@@ -44,10 +44,24 @@ const poolsByTopic=[
  [1,'P106','Q177220'],[2,'P31','Q783794'],[3,'P106','Q17125263'],[4,'P106','Q33999'],
  [1,'P106','Q937857'],[2,'P31','Q43229'],[3,'P12229',null],[4,'P106','Q177220'],
  [0,'P27','Q17'],[2,'P31','Q3918'],[2,'P31','Q476028'],[1,'P106','Q10800557'],
- ...['jp','tw'].flatMap(region=>Array.from({length:16},(_,i)=>[3,'virtual',region+'/'+i.toString(16).padStart(2,'0')]))
+ ...['jp','tw'].flatMap(region=>Array.from({length:16},(_,i)=>[3,'virtual',region+'/'+i.toString(16).padStart(2,'0')])),
+ // Keep old page numbers stable. Country of citizenship is required for people.
+ [14,'jpPeople','Q33999 Q177220 Q2405480 Q10800557 Q488205 Q10798782 Q28389 Q947873'],
+ [15,'jpCompanies',null],
+ [14,'jpPeople','Q937857 Q2066131 Q3665646 Q10871364 Q13382576 Q131524 Q2309784'],
+ [15,'jpStock',null],
+ [14,'jpPeople','Q17125263 Q1930187 Q6625963 Q36180 Q49757 Q644687 Q245068 Q486748 Q2259451']
 
 ]
-const directoryBase=c=>c===0?[]:c===4?CAST.map(v=>v[0]):curated[c].split(' ').concat(c===2?SAMPLE.map(x=>x.handle):[])
+const directoryCats=[0,1,2,3,4,14,15,16]
+function topicQuery(c,prop,id){
+ let pattern='?s wdt:'+prop+' '+(id?'wd:'+id:'?channel')+' .'
+ if(prop==='jpPeople')pattern='VALUES ?job { '+id.split(' ').map(q=>'wd:'+q).join(' ')+' } ?s wdt:P106 ?job ; wdt:P27 wd:Q17 ; wdt:P31 wd:Q5 .'
+ if(prop==='jpCompanies')pattern='VALUES ?kind { wd:Q4830453 wd:Q783794 wd:Q891723 wd:Q1480166 } ?s wdt:P31 ?kind ; wdt:P17 wd:Q17 .'
+ if(prop==='jpStock')pattern='?s (wdt:P1454|wdt:P31) wd:Q1480166 . FILTER NOT EXISTS { ?s wdt:P17 ?country . FILTER (?country != wd:Q17) }'
+ return 'SELECT '+(c>=14?'DISTINCT ':'')+'?h WHERE { '+pattern+' ?s wdt:P2002 ?h . } LIMIT 16000'
+}
+const directoryBase=c=>c===0||c>=14?[]:c===4?CAST.map(v=>v[0]):curated[c].split(' ').concat(c===2?SAMPLE.map(x=>x.handle):[])
 const cleanIDs=rows=>[...new Set(rows.filter(xHandle).map(h=>h.toLowerCase()))]
 const directoryMemo=new Map()
 async function directory(db,c){
@@ -55,7 +69,9 @@ async function directory(db,c){
  if(old?.until>Date.now())return old.ids;
  const ids=directoryBase(c)
  if(db){
-  const {results}=await db.prepare('SELECT members FROM lineup WHERE source=? AND part>=0').bind(-560-c).all()
+  // Only page 6 is occupation=YouTuber. The other streamer pages include Twitch and VTubers.
+  const sql=c===16?'SELECT members FROM lineup WHERE source=-563 AND part=6':'SELECT members FROM lineup WHERE source=? AND part>=0'
+  const {results}=await (c===16?db.prepare(sql):db.prepare(sql).bind(-560-c)).all()
   for(const row of results){
    const page=JSON.parse(row.members)
    if(page.ids&&page.time>Date.now()-28*86400000)ids.push(...page.ids)
@@ -69,7 +85,7 @@ let directoryCooldown=0
 async function refillDirectory(db){
  const now=Date.now()
  if(now<directoryCooldown)return false
- const {results}=await db.prepare("SELECT part,json_extract(members,'$.next') AS expiry FROM lineup WHERE source BETWEEN -564 AND -560 AND part>=0").all()
+ const {results}=await db.prepare("SELECT part,json_extract(members,'$.next') AS expiry FROM lineup WHERE (source BETWEEN -564 AND -560 OR source IN (-574,-575)) AND part>=0").all()
  const until=new Map(results.map(v=>[v.part,v.expiry]))
  const todo=poolsByTopic.map((_,i)=>i).filter(i=>!(until.get(i)>now))
  if(!todo.length){directoryCooldown=now+60000;return false}
@@ -80,7 +96,7 @@ async function refillDirectory(db){
  try{
   for(const part of todo.slice(0,todo[0]>=16?5:3)){
    const [c,prop,id]=poolsByTopic[part]
-   const query='SELECT ?h WHERE { ?s wdt:'+prop+' '+(id?'wd:'+id:'?channel')+' . ?s wdt:P2002 ?h . } LIMIT 16000'
+   const query=topicQuery(c,prop,id)
    const virtual=prop==='virtual'
    const url=virtual?new URL('https://raw.githubusercontent.com/himyjan/yt-vsinger-singer-disover/main/data/channels/virtual/'+id+'.json'):new URL('https://query.wikidata.org/sparql')
    if(!virtual)url.search=new URLSearchParams({query,format:'json'})
@@ -102,7 +118,7 @@ async function refillDirectory(db){
    const next=now+(ids.length?7*86400000:1800000)
    const page=JSON.stringify({time:now,next,ids})
    await db.prepare("INSERT INTO lineup(source,part,members) VALUES(?,?,?) ON CONFLICT(source,part) DO UPDATE SET members=CASE WHEN ? THEN excluded.members ELSE json_set(members,'$.next',?) END").bind(-560-c,part,page,ids.length,next).run()
-   directoryMemo.delete(c)
+   directoryMemo.delete(c);if(part===6)directoryMemo.delete(16)
    if(Date.now()-now>11500)break
   }
  }finally{
@@ -139,7 +155,7 @@ function sampleHandles(ids,n){
  return [...selected]
 }
 async function candidates(c,p,db){
- if(c>=1&&c<=4)return xRows(sampleHandles(await directory(db,c),192));
+ if(c!==0&&directoryCats.includes(c))return xRows(sampleHandles(await directory(db,c),192));
  if([5,6,7].includes(c))return xRows(listIds(p.ids));
  if(c===8){
  const rows=await Promise.all(shuffle(['話題','速報','すごい','好き','動画','かわいい','発表','ありがとう']).slice(0,4).map(t=>searchPage(t+' min_faves:1000',1)));
@@ -196,6 +212,7 @@ async function poolFetch(c,p,goal,blocked,history,ctx,warm=false,db=null){
      }
      return v
     }).catch(()=>null);
+    if(c>=14&&u?.handle?.toLowerCase()!==h)continue;
     if(!u?.live||u.off||u.partial||c===4&&u.f<10000||unsafeText(u.name))continue;
     const copy={...u};
     if(c===9)Object.assign(copy,{titles:[],phrases:[],deepTitles:true,discoveryPost:r.postId||''});
@@ -210,8 +227,8 @@ async function poolFetch(c,p,goal,blocked,history,ctx,warm=false,db=null){
   for(const [k,v] of bucket.ready)if(recent(v)&&bucket.ready.size>24)bucket.ready.delete(k)
  }
  if(warm){
-  if(permitted().filter(v=>!recent(v)).length<10)await fill(Math.min(96,bucket.ready.size+14),c>=1&&c<=4?30:20)
-  if(c<=4)console.log('pool ready',c,permitted().length)
+  if(permitted().filter(v=>!recent(v)).length<10)await fill(Math.min(96,bucket.ready.size+14),c!==0&&directoryCats.includes(c)?30:20)
+  if(directoryCats.includes(c))console.log('pool ready',c,permitted().length)
   return []
  }
  let rows=permitted()
@@ -270,12 +287,13 @@ async function xService(req,env,ctx){
  }
  if(a==='directory'){
   const more=await refillDirectory(db)
-  const counts=await Promise.all([0,1,2,3,4].map(async c=>(await directory(db,c)).filter(h=>!blocked.has(h)).length))
+  const counts=Array(xCats.length).fill(0)
+  await Promise.all(directoryCats.map(async c=>{counts[c]=(await directory(db,c)).filter(h=>!blocked.has(h)).length}))
   return {counts,more}
  }
  if(a==='warm'){
-  if(ctx?.waitUntil&&p.cat<=4)ctx.waitUntil(refillDirectory(db).catch(()=>{}));
-  if([0,1,2,3,4,8,9,11].includes(p.cat))await poolFetch(p.cat,p,10,blocked,JSON.parse(w.history),null,true,db);
+  if(ctx?.waitUntil&&directoryCats.includes(p.cat))ctx.waitUntil(refillDirectory(db).catch(()=>{}));
+  if([...directoryCats,8,9,11].includes(p.cat))await poolFetch(p.cat,p,10,blocked,JSON.parse(w.history),null,true,db);
   return {ready:true}
  }
  if(a==='checkDraw'){
@@ -295,7 +313,7 @@ async function xService(req,env,ctx){
   requireX(!fate||fateDate===day,'日付が変わりました。今日の運命を再度引いてね。');
   let cat=fate?0:p.cat,price=fate||!p.coins?0:n;
   if(cat===10){
-   const options=[0,1,2,3,4,8,11];
+   const options=[...directoryCats,8,11];
    if(keywordInfo(p.word).valid)options.push(9);
    for(let i of [5,6,12,13])if(p.networks?.[i]?.handle||i<7&&p.lists?.[i]?.length>=2)options.push(i);
    if(xKey(p.room))options.push(7);

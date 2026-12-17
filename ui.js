@@ -1292,7 +1292,7 @@ function act(code){
  if(saveLocked&& !['xBackup','close'].includes(k))return toast('保存保護中。ページを再読み込みしてね');
  if(!loading&&Object.hasOwn(xActions,k)){
   if(xLock)return;
-  const locked=['xPublish','xChallenge','xDraftFight','xWeekFight','xEnroll','xAccept','xCreateRoom','xJoin','xRequest'].includes(k);
+  const locked=['xPublish','xChallenge','xDraftFight','xWeekFight','xEnroll','xAccept','xCreateRoom','xJoin'].includes(k);
   if(locked)xLock=true;
   return Promise.resolve().then(()=>xActions[k](p,code)).catch(e=>toast(e.message)).finally(()=>{if(locked)xLock=false})
  }
@@ -1492,7 +1492,7 @@ function socialMenu(c){
   '<input id="networkID" class="xInput" type="text" inputmode="url" placeholder="@ユーザー名" autocomplete="off" spellcheck="false" autocapitalize="none" maxlength="300" value="'+esc(last)+'" required>'+
   '<button type="submit" class="action yellow">'+text+'</button></form>'+
   '<div id="netResult" aria-live="polite"></div>'+
-  '<div class="netPrivacy">確認は無料。パスワード不要。公開情報の一部を使い、非公開・掲載拒否の人は除きます。<details><summary>公開IDの扱い</summary>照会時にFxTwitterやYahoo!リアルタイム検索へIDを送ります。設定したIDはこの端末に保存し、ここから削除できます。本人確認は行いません。</details></div>'+
+  '<div class="netPrivacy">確認は無料。パスワード不要。公開情報の一部を使い、非公開・非表示の人は除きます。<details><summary>公開IDの扱い</summary>照会時にFxTwitterやYahoo!リアルタイム検索へIDを送ります。設定したIDはこの端末に保存し、ここから削除できます。本人確認は行いません。</details></div>'+
   (active?xRow(xb('xNetworkUse:'+c,'保存済みの設定で遊ぶ')):'')+manual+
   xRow(xb('xSelect','ガチャを選び直す'),data.networkID?xb('xForgetNetwork','自動取得の全IDを消す'):'')+'</div>');
  let choice=null,seq=0;
@@ -1606,7 +1606,7 @@ Object.assign(xActions,{
  xCat:p=>xPick(+p),
  xListSave:p=>{const ids=[...new Set($('#handles').value.trim().split(/[\s,、]+/).map(h=>h.replace(/^@/,'').toLowerCase()))];if(ids.length<2||ids.length>500||!ids.every(xHandle))return toast('正しい公開IDを2〜500人分入力してね');data.lists[p]=ids;delete data.networks[p];data.cat=+p;save();go('home')},
  xPay:()=>dialog('無料ガチャ権 '+tickets()+' / 10','<p>1分ごとに1回、最大10回。Xコインなら待ち時間なし。</p><p>旧セーブ由来など、サーバーで確認できないコインで引いたカードは、挑戦状・週間大会・展示には使えません。</p>'+xRow(xb('xPaid:1','単発 1 X',!data.coins),xb('xPaid:10','10連 10 X',data.coins<10))),
- xMore:()=>dialog('その他',(data.badge?'<div class="xNote">称号　'+esc(data.badge)+'</div>':'')+xList([['battle','バトル'],['xDex:0','図鑑'],['xDex:7','実績・称号'],['xGallery','展覧会'],['items','アイテム'],['xShare:team','編成を共有'],['xSettings','演出・保存'],['xPrivacy','掲載拒否・通報'],['xGuide','遊び方'],['book:0','技を調べる']].map(([k,n])=>xb(k,n)))+'<p>Xガチャ v48 ・ 非公式ゲーム<br>能力はすべてゲーム専用。本人の知性・価値・性格とは無関係です。</p>'),
+ xMore:()=>dialog('その他',(data.badge?'<div class="xNote">称号　'+esc(data.badge)+'</div>':'')+xList([['battle','バトル'],['xDex:0','図鑑'],['xDex:7','実績・称号'],['xGallery','展覧会'],['items','アイテム'],['xShare:team','編成を共有'],['xSettings','演出・保存'],['xGuide','遊び方'],['book:0','技を調べる']].map(([k,n])=>xb(k,n)))+'<p>Xガチャ v49 ・ 非公式ゲーム<br>能力はすべてゲーム専用。本人の知性・価値・性格とは無関係です。</p><details><summary>データの利用について</summary><p>Yahoo!リアルタイム検索とFxTwitterの公開情報を使います。入手情報は端末、対戦用の能力と抽選記録はサーバーにも保存。展示や対戦は選んだカード情報が他のプレイヤーに見えます。Xのパスワードは収集しません。削除済み投稿の検出には遅れが出ることがあります。</p></details>'),
  xGuide:()=>dialog('遊び方','<p>無料10連を引き、おすすめの4枚でストーリーへ。報酬のコインで追加抽選。余ったカードは育成素材や継承用に使えるよ。</p>'+xRow(xb('home','ガチャ'),xb('xTeach','初戦の案内'),xb('plans','作戦室'))),
  xTeach:()=>{data.guide=true;data.guideOff=false;save();if(data.team.length===4)xActions.xFirst();else go('home')},
  xSettings:()=>dialog('演出・保存',xList([['lite','演出簡略化'],['vibrate','振動'],['soft','点滅を抑える'],['sound','効果音']].map(([k,v])=>xb('xToggle:'+k,v+'　'+(data[k]?'ON':'OFF'))))+xRow(xb('xBackup','セーブを書き出す'),xb('xRestore','移行前に復元'))+(data.lastSpeedX?'<div class="xNote">直近の抽選時間'+Object.entries(data.lastSpeedX).map(([n,[ms,c]])=>'<small>'+esc(xCats[c])+' ・ '+n+'枚　'+Number(ms)+' ms</small>').join('')+'<small>結果画面の準備まで。演出と画像読込を除く。</small></div>':'')+'<p>手持ちはこのブラウザに保存。書き出しには本人確認用の秘密情報が入るので他人には渡さないでね。</p>'),
@@ -1842,26 +1842,12 @@ async function galleryX(){
  (rows.map((item,i)=>{
  const list=item.cards.map(arenaCard);
  return '<div class="xNote"><b>'+xCategories[item.category]+'</b>'+list.map(u=>'<p>'+esc(u.name)+'　'+grades[u.rarity]+' '+rareLabel(u)+'</p><small>'+esc(typesOf(u)[0]+'　「'+mainMove(u)+'」 '+(rarePower(u)?.name||''))+'</small>').join('')+
- xRow(xb('xLike:'+i,(item.liked?'♥ ':'♡ ')+item.likes),xb('xSaveEx:'+i,item.fav?'★':'☆'),xb('xShowShare:'+i,'共有'),item.mine?xb('xTake:'+i,'撤回'):xb('xFlag:'+i,'通報'))+'</div>'
+ xRow(xb('xLike:'+i,(item.liked?'♥ ':'♡ ')+item.likes),xb('xSaveEx:'+i,item.fav?'★':'☆'),xb('xShowShare:'+i,'共有'),item.mine?xb('xTake:'+i,'撤回'):'')+'</div>'
  }).join('')||'<p>この条件の展示はまだありません。</p>')+xRow(xb('xGalPrev','前',gPage===0),xb('xGalNext','次',rows.length<12)))
 }
 document.addEventListener('change',e=>{const t=e.target;if(['gCat','gSort'].includes(t.id)){if(t.id==='gCat')gCat=+t.value-1;else gallerySort=+t.value;gPage=0;galleryX().catch(e=>toast(e.message))}});
 async function voteX(i,kind){
  const v=showX[i];await apiX('vote',{id:v.id,kind,on:!(kind==='like'?v.liked:v.fav)});return galleryX()
-}
-function privacyX(){
- dialog('掲載拒否・通報','<p>非公開・削除・掲載拒否の申請を受け付けます。プロフィールで本人確認ができれば掲載を停止。確認できない場合も申請を送れます。</p>'+
- xText('privacyID','対象の公開ID')+xText('privacyPost','対象の投稿番号（任意）')+selectBox('reportReason',['掲載拒否','本人による解除申請','不適切な表示','削除済み投稿'],0)+xRow(xb('xRequest','申請を送信'))+
- '<p>本人確認には、公開プロフィールの自己紹介に一時的にこのコードを入れてね。</p><div class="xNote">'+esc(xState.proof||'通信待ち')+'</div>'+xb('xOptout','本人確認して掲載停止')+
- '<details><summary>データの利用について</summary><p>Yahoo!リアルタイム検索とFxTwitterの公開情報を使います。入手情報は端末、対戦用の能力と抽選記録はサーバーにも保存。展示や対戦は選んだカード情報が他のプレイヤーに見えます。Xのパスワードは収集しません。削除済み投稿の検出には遅れが出ることがあります。</p></details>'+(xState.moderation?'<details><summary>運営用</summary><input id="xAdminSecret" type="password" class="xInput" autocomplete="off" placeholder="サイト管理キー">'+xb('xReview','通報の確認')+'</details>':''))
-}
-xActions.xReview=async(_,s)=>{
- const [,id,handle,post]=s.split(':'),secret=$('#xAdminSecret').value;
- const {reports}=await apiX('admin',{secret,id,handle,post});
- dialog('通報の確認','<input id="xAdminSecret" type="password" class="xInput" autocomplete="off" placeholder="操作ごとにサイト管理キーを入力">'+reports.map(r=>{
- const v=JSON.parse(r.payload);
- return '<div class="xNote">'+esc([v.reason,v.h,v.post,v.id].filter(Boolean).join('　'))+xRow(v.post?xb('xReview:'+r.id+'::'+v.post,'投稿を非表示'):'',v.id?xb('xReview:'+r.id,'処理済みにする')+xb('xReview:'+v.id,'対象を非表示'):(xHandle(v.h)?xb('xReview:'+r.id+':'+v.h,'アカウントを非表示'):'')+xb('xReview:'+r.id,'処理済みにする'))+'</div>'
- }).join('')+(!reports.length?'<p>未対応の通報はありません。</p>':''))
 }
 function applyHides(handles){
  if(!handles.length)return;
@@ -1926,10 +1912,7 @@ Object.assign(xActions,{
  xPublish:async h=>{const category=+$('#categoryX').value;await apiX('show',{ids:onlineIds(h?[data.box[h]]:teamCards()),category,...(category===3?data.upsetX:category===7?data.bossX:{})});gCat=-1;gPage=gallerySort=0;return galleryX()},
  xLike:i=>voteX(i,'like'),xSaveEx:i=>voteX(i,'fav'),
  xTake:async i=>{await apiX('withdraw',{id:showX[i].id});return galleryX()},
- xFlag:async i=>{await apiX('report',{id:showX[i].id,reason:2});toast('展示の通報を受け付けました')},
  xShowShare:i=>{xSharing={title:xCategories[showX[i].category],list:showX[i].cards.map(arenaCard)};xShare('current')},
- xPrivacy:privacyX,xRequest:async()=>{await apiX('report',{handle:$('#privacyID').value,post:$('#privacyPost').value,reason:+$('#reportReason').value});modal.close();toast('申請を受け付けました')},
- xOptout:async()=>{applyHides((await apiX('optout',{handle:$('#privacyID').value})).hidden);save();go('home');toast('掲載を停止しました')}
 })
 
 let growthLock=false;

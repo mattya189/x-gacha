@@ -63,8 +63,11 @@ const ex=(await ask('a','show',{category:2,ids})).id;
 for(let i=0;i<2;i++)await ask('b','vote',{kind:'like',on:true,id:ex});
 await ask('b','vote',{kind:'fav',on:true,id:ex});
 assert.equal((await ask('b','gallery',{sort:2})).rows[0].likes,1);
-await ask('b','report',{id:ex});await ask('b','admin',{},403);
-assert.equal((await ask('c','admin',{secret:env.X_ADMIN})).reports.length,1);
+await ask('b','report',{id:ex},404);
+await ask('b','report',{handle:'fixture1',reason:2},404);
+assert.equal(DB.prepare("SELECT COUNT(*) n FROM xentry WHERE kind='report'").first().n,0);
+await ask('b','admin',{},403);
+assert.equal((await ask('b','gallery')).rows[0].id,ex);
 await ask('a','withdraw',{id:ex});assert.equal((await ask('b','gallery')).rows.length,0);
 const trade={id:ids[0],other:ids[1],i:0,j:0};
 await ask('a','trade',trade,422);
@@ -95,8 +98,11 @@ assert(pid);if(pid){
  await ask('c','admin',{secret:env.X_ADMIN,post:pid});
  assert.equal((await ask('b','invite',{id:z.id})).cards[0].moveset[0][1],'')
 }
-await ask('a','optout',{handle:'fixture1'});await draw('a',{cat:5,ids:['fixture1','fixture2'],coins:true},422);
-console.log('Ownership, growth, replay, opt-out, invitation, weekly, draft, votes OK');
+await ask('a','optout',{handle:'fixture1'},404);
+assert.equal(DB.prepare("SELECT COUNT(*) n FROM xhide WHERE handle='fixture1'").first().n,0);
+await ask('c','admin',{secret:env.X_ADMIN,handle:'fixture1'});
+await draw('a',{cat:5,ids:['fixture1','fixture2'],coins:true},422);
+console.log('Ownership, growth, replay, removed routes, suppression, invitation, weekly, draft, votes OK');
 time+=8*86400000;
 await ask('a','enroll',{ids:first.items.filter(t=>t.handle!=='fixture1').slice(0,4).map(t=>t.cid)},400);
 const store=new Map(),storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};

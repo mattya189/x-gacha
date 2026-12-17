@@ -123,7 +123,7 @@ async function xService(req,env,ctx){
  const self=()=>({edge:w.edge,now,day,wk,owner,hidden:[...blocked].map(xHash),proof:'XG-'+owner.slice(0,12),credit:w.coins});
  if(a==='state'){
   const fate=await readReceipt('day'+day);
-  return redactX({...self(),moderation:!!env.X_ADMIN,fate:fate&&visibleX(fate.items,blocked)?fate:null},blocked)
+  return redactX({...self(),fate:fate&&visibleX(fate.items,blocked)?fate:null},blocked)
  }
  if(a==='network'){
   graphLimit(owner,now);
@@ -239,16 +239,7 @@ async function community({p,a,owner,now,day,wk,db,q,one,all,run,w,blocked,env,se
   if(xKey(id))await run('UPDATE xentry SET hidden=1 WHERE id=?',id);
   if(xHandle(h))await suppress();
   if(/^\d{8,21}$/.test(p.post))await run('INSERT OR IGNORE INTO xhide VALUES(?,?)','post:'+p.post,now);
-  return {reports:await all("SELECT id,payload,stamp FROM xentry WHERE kind='report' AND hidden=0 ORDER BY stamp DESC LIMIT 100")}
- }
- if(a==='report'){
-  requireX(xHandle(h)||xKey(id));const reason=['掲載拒否','解除申請','不適切な表示','削除済み投稿'][p.reason]||'通報';
-  const exists=await one("SELECT COUNT(*) AS n FROM xentry WHERE kind='report' AND owner=? AND stamp>?",owner,now-3600000);
-  requireX(exists.n<10,'通報受付の上限に達しました',429);
-  return insert('report',{h,id:xKey(id)?id:'',reason,post:/^\d{8,21}$/.test(p.post)?p.post:''})
- }
- if(a==='optout'){
-  await verify();await suppress();return {hidden:[...blocked,h].map(xHash)}
+  return {ok:true}
  }
  if(a==='names'){
   const v=await myCard(id),raw=v.raw,handle=v.handle,xid=raw.xid||'';

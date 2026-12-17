@@ -1,0 +1,36 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>セーブ引き継ぎ｜Xガチャ</title>
+<style>*{box-sizing:border-box}body{background:#070928;color:#f6f8ff;font:16px/1.8 system-ui;margin:0}main{max-width:440px;margin:9vh auto;padding:24px}h1{font-size:25px;line-height:1.4}b{color:#76f1ff}button{display:block;width:100%;padding:15px 8px;border:0;border-radius:14px;color:#101535;background:#7defff;font:bold 16px system-ui;margin:15px 0}button+button{background:#232958;color:white}small{color:#b9bee4}#status{white-space:pre-wrap}</style>
+<main><b>Xガチャ</b><h1>セーブデータの引き継ぎ</h1><p>旧サイトで遊んだ端末とブラウザで開いてね。旧サイトで許可すると、手持ちとサーバーの登録を確認して移せるよ。</p>
+<button id="openOld">旧サイトから引き継ぐ</button><button id="start">新しく始める</button>
+<p id="status" role="status"></p><small>元のセーブは残ります。セーブの中身を他人に渡さないでね。</small></main>
+<script>
+const key='tgb.m189.v1',old='https://x-gacha.mattya189.chatgpt.site',saved=localStorage.getItem(key),out=document.querySelector('#status')
+let popup
+function go(){document.cookie='xg_ready=1; Path=/; Secure; SameSite=Lax; Max-Age=31536000';if(!document.cookie.includes('xg_ready=1')){out.textContent='Cookieを許可して再試行してね。';return}location.replace('/'+location.hash)}
+if(saved&&location.pathname==='/')go()
+document.querySelector('#start').textContent=saved?'現在のデータで続ける':'新しく始める'
+document.querySelector('#start').onclick=()=>{if(saved||confirm('引き継がず、新しいセーブで始めますか？'))go()}
+document.querySelector('#openOld').onclick=()=>{
+ popup=window.open(old+'/migration/send','_blank')
+ out.textContent=popup?'旧サイトの画面で許可してね。':'ポップアップを許可してね。'
+}
+window.addEventListener('message',async e=>{
+ if(!popup||e.source!==popup||e.origin!==old||e.data?.type!=='xg-save-63')return
+ popup=null
+ try{
+  const raw=e.data.raw,d=JSON.parse(raw)
+  if(d.schema!==42||!d.box||!Array.isArray(d.team)||!/^([a-f0-9]{48})$/.test(d.playerToken))throw Error()
+  const cards=Object.values(d.box),ids=[...new Set(cards.filter(c=>c.cid&&!c.outOfSync).map(c=>c.cid))]
+  out.textContent='サーバーの記録を照合中…'
+  for(let i=0;i<Math.max(ids.length,1);i+=40){
+   const r=await fetch('/migration/check',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:d.playerToken,ids:ids.slice(i,i+40)})})
+   if(!r.ok||await r.text()!=='ok')throw Error()
+  }
+  if(!confirm('手持ち '+cards.length+'枚を引き継ぐ？'+(saved?' 現在のセーブはこの端末に退避します。':''))){out.textContent='中止しました。';return}
+  if(localStorage.getItem(key)!==saved)throw Error()
+  if(saved)localStorage.setItem(key+'.beforeCF.'+Date.now(),saved)
+  localStorage.setItem(key,raw)
+  go()
+ }catch{out.textContent='照合または保存に失敗しました。旧サイトのセーブは残っています。'}
+})
+</script></html>

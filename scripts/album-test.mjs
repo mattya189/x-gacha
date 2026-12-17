@@ -37,3 +37,10 @@ for(const value of ['old','hp','hpAsc','limit','rarity','skills','pass']){
  if(value.startsWith('hp'))assert.ok(list.every((u,i)=>!i||(value==='hp'?u.hp<=list[i-1].hp:u.hp>=list[i-1].hp)))
 }
 console.log('Collection paging 6/6/1, delete/undo, combined filters, icons and ordering passed');
+
+// Story opponents have no embedded profile URLs. Resolve them by screen name.
+const ui=Function('document','localStorage','pool','setTimeout',read('engine.js')+'\n'+read('ui.js')+'\nreturn {avatar,storyTeam,faceError}')(doc,storage,pool,()=>0)
+const team=ui.storyTeam(JSON.parse(read('story.json')).flat(),26)
+assert.match(ui.avatar(team[3]),/src="\/api\/face\?id=0526yyy"/)
+assert.doesNotMatch(ui.avatar({...team[3],masked:true}),/<img/)
+assert.doesNotMatch(g.albumContents(),/unavatar\.io/)

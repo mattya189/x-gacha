@@ -1,10 +1,14 @@
-# Xガチャ v51
+# Xガチャ v55
 
-[ゲームを開く](https://x-gacha.mattya189.chatgpt.site/)　｜　[更新前のソース](https://github.com/mattya189/x-gacha/tree/e07c7e0db596823ed3730fa88f46cb9ae3582e7d)　｜　[v42の10万戦の集計](docs/balance-v42.csv)
+[ゲームを開く](https://x-gacha.mattya189.chatgpt.site/)　｜　[更新前のソース](https://github.com/mattya189/x-gacha/tree/ca5973486d6e0afd6e08ea2fbc5f16f8d802d982)　｜　[v42の10万戦の集計](docs/balance-v42.csv)
 
 **あなたのツイートが、必殺技になる。**
 
 公開投稿から見つかったアカウントを集めて4対4のオートバトルを楽しむ非公式ゲーム。能力値やタイプはゲームでの効果を表します。実在人物の能力や人格を評価するものではありません。
+
+## v55　プロフィール画像の修正
+
+ストーリーの敵や画像URLが古くなったカードは、公開プロフィールから画像を再取得します。画像を確認できない場合はIDの先頭を表示します。
 
 ## v51　ガチャ通信の復旧
 

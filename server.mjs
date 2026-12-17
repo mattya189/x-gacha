@@ -415,8 +415,105 @@ function graphCard(u,rows=[],n=0,er=null){
   return {pendingTitles:true,titles:[],phrases:[],xid:String(u.id||""),handle:u.screen_name,name:String(u.name||h).slice(0,70),f:u.followers,b:u.following,posts:u.statuses??u.tweets??null,
      m:okNum(u.media_count)?u.media_count:null,joined:new Date(u.joined).toISOString().slice(0,10),
      replyRate:rows.length?rows.filter(t=>t.replying_to||t.replying_to_status||t.in_reply_to_status_id).length/rows.length:null,n,er,live:true,
-     avatar:/^https:\/\/pbs\.twimg\.com\/profile_images\/[0-9]+\/[\w.-]+$/.test(u.avatar_url)?u.avatar_url.replace('_normal.', '_bigger.'):''
+     avatar:photoPath(u)?'https://pbs.twimg.com'+photoPath(u):''
   };
+}
+// Only store completed, public avatar paths. Never reuse a Worker fetch promise.
+const facePaths=new Map();
+const facePattern=/^\/(?:profile_images\/\d+|sticky\/default_profile_images)\/[\w-]+(?:\.[\w-]+)*\.(?:jpe?g|png|webp|gif)$/i;
+function photoPath(u){
+ for(const src of [u?.avatar_url,u?.profile_image_url_https,u?.profile_image_url,u?.avatar?.image_url]){
+  if(typeof src!=='string'||!src.startsWith('https://pbs.twimg.com/'))continue;
+  const path=src.slice('https://pbs.twimg.com'.length).split('?')[0];
+  if(facePattern.test(path))return path.replace(/_normal\./,'_bigger.')
+ }
+ return ''
+}
+async function currentPhoto(h){
+ const hit=facePaths.get(h);
+ if(hit?.until>Date.now())return hit.path;
+ const known=cache.get(h);
+ if(known?.exp>Date.now()&&known.val?.avatar)return photoPath({avatar_url:known.val.avatar});
+ if(pauseUntil>Date.now())return '';
+ const path=await resolvePhoto(h);
+ if(facePaths.size>=512)facePaths.delete(facePaths.keys().next().value);
+ facePaths.set(h,{path,until:Date.now()+(path?120000:10000)});
+ if(!path)console.log('face: public profile unavailable');
+ return path
+}
+async function resolvePhoto(h){
+ const read=reader(h,'');
+ for(const legacy of [false,true]){
+  const r=await read('',false,legacy,3000),u=r.user;
+
+  if(restricted(r)||u?.is_protected||u?.suspended){
+   console.log('face: excluded',u?.protected||u?.is_protected||r.reason==='protected'?'protected':'unavailable');
+   return ''
+  }
+  if([401,403,429].includes(r.http??r.code))return '';
+  if(!u)continue;
+  if(u.screen_name?.toLowerCase()!==h){
+   console.log('face: account mismatch');
+   continue
+  }
+  const path=photoPath(u);
+  if(path)return path
+ }
+ // Match the author, never the author of a quoted or reposted message.
+ const feed=await read(timelinePath(''),false,false,4000);
+ if(restricted(feed)||[401,403,429].includes(feed.http??feed.code))return '';
+ for(const t of Array.isArray(feed.results)?feed.results:[]){
+  const u=t?.author;
+  if(u?.screen_name?.toLowerCase()!==h)continue;
+  if(u.protected||u.is_protected||u.suspended)return '';
+  if(!t.possibly_sensitive&&photoPath(u))return photoPath(u)
+ }
+ const hits=await searchPage('ID:'+h,1);
+ let post;
+ for(const e of hits||[]){
+  if(e?.retweet||e?.retweetedStatus||e?.isRetweet||e?.retweetId||e?.sensitive||e?.possibly_sensitive)continue;
+  const row=publicRows([e])[0];
+  if(row?.handle.toLowerCase()!==h)continue;
+  for(const src of [e.profileImage,e.profileImageUrl,e.user?.profileImageUrl,e.profileImageUrlHttps,e.iconUrl]){
+   const p=photoPath({avatar_url:src});
+   if(p)return p
+  }
+  post ||= row.postId
+ }
+ if(post){
+  const r=await reader(h,post)('',true,false,3500),u=r.tweet?.author;
+  if(!restricted(r)&&!u?.is_protected&&!u?.suspended&&String(r.tweet?.id)===post&&u?.screen_name?.toLowerCase()===h)return photoPath(u)
+ }
+ return ''
+}
+async function serveFace(url,env){
+ const h=(url.searchParams.get('id')||'').toLowerCase(),p=url.searchParams.get('p')||'';
+ const miss=()=>new Response(null,{status:404,headers:{'Cache-Control':'no-store'}});
+ if((h&&!xHandle(h))||(p&&!facePattern.test(p))||(!p&&!h))return new Response(null,{status:400});
+ if(h&&env?.DB&&await env.DB.prepare('SELECT 1 FROM xhide WHERE handle=?').bind(h).first())return miss();
+ const tried=new Set();
+ for(let i=0;i<2;i++){
+  const path=i===0&&p?p:h?await currentPhoto(h):'';
+  if(!facePattern.test(path)||tried.has(path))break;
+  for(const file of new Set([path,path.replace(/_bigger\./,'_normal.')])){
+   tried.add(file);
+   try{
+    const pic=await fetch('https://pbs.twimg.com'+file,{redirect:'manual',signal:AbortSignal.timeout(3500)});
+    const mime=pic.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
+    if(pic.ok&&/^image\/(jpeg|png|webp|gif)$/.test(mime)){
+     return new Response(pic.body,{headers:{'Content-Type':mime,'Cache-Control':'private,max-age=300','X-Content-Type-Options':'nosniff'}})
+    }
+    console.log('face: image status',pic.status,mime);
+    await pic.body?.cancel();
+    if(pic.status===429)return miss()
+   }catch(e){
+     console.log('face: image transport error',e.name,String(e.message).slice(0,80));
+     return Response.redirect('https://pbs.twimg.com'+file,302)
+    }
+  }
+  if(!p)break
+ }
+ return miss()
 }
 export default {async fetch(req,env,ctx){
  const url=new URL(req.url);
@@ -424,13 +521,7 @@ export default {async fetch(req,env,ctx){
  if(url.pathname==='/favicon.ico')return new Response(null,{status:204});
  if(env?.DB&&req.method==='POST'&&typeof save41==='function')try{await save41(env.DB)}catch(e){console.error('snapshot',e.message);return reply({error:'データ保護中です。しばらくお待ちください。'},503)}
  if(url.pathname==='/api/x')try{return reply(await xService(req,env,ctx))}catch(e){if(!e.status)console.warn('x-service',e.name,String(e.message).slice(0,100));return reply({error:e.status?e.message:'通信に失敗しました。同じ操作を再開できます。'},e.status||503)}
- if(url.pathname==='/api/face'){
-  const path=url.searchParams.get('p');
-  if(!/^\/profile_images\/\d+\/[a-z0-9_-]+\.(?:jpe?g|png|webp)$/i.test(path))return reply(null,400);
-  const pic=await fetch('https://pbs.twimg.com'+path,{redirect:'error',signal:AbortSignal.timeout(4000)});
-  if(!pic.ok||!/^image\/(jpeg|png|webp)$/.test(pic.headers.get('Content-Type')))return reply(null,404);
-  return new Response(pic.body,{headers:{'Content-Type':pic.headers.get('Content-Type'),'Cache-Control':'private,max-age=300','X-Content-Type-Options':'nosniff'}})
- }
+ if(url.pathname==='/api/face')return serveFace(url,env).catch(()=>new Response(null,{status:503}));
  if(env?.DB&&['/api/titles','/api/user','/api/boss-posts'].includes(url.pathname)&&await env.DB.prepare('SELECT 1 FROM xhide WHERE handle=?').bind((url.searchParams.get('id')||'').toLowerCase()).first())return reply({off:true,end:true});
  // Continue serving clients that still have the original rollout page open.
  if(url.pathname==='/api/story'&&req.method==='GET')return reply({count:2000,cast:JSON.parse(PAGE.split('const storyCast=')[1].split(';\nconst pool=')[0])});

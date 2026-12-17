@@ -79,3 +79,4 @@ textarea.xInput,input.xInput,.xPanel select{width:100%;padding:12px;border-radiu
 .xaMeter progress{display:block;accent-color:#be99ff;width:100%;height:10px;margin:9px 0}
 .xaMeter small,.xaLine small{display:block;font-size:13px;line-height:1.6;color:#d2c4ee}
 .xaLine .xRow{margin-bottom:0}.xaLine .xRow button.sub{padding:8px 5px;min-width:68px}
+.enemySummary{display:flex;align-items:center;gap:10px}.enemySummary .avatar{width:40px}.enemySummary:after{content:"＋";margin-left:auto}details[open]>.enemySummary:after{content:"−"}

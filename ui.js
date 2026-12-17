@@ -566,12 +566,24 @@ async function resolveDraw(n,id,sample,seq,group,deadline){
   [784,988,1175,1568].forEach((f,i)=>setTimeout(()=>ding(f,.29),320+i*95))
  }else if(drawn.length<n)toast('公開プロフィールを確認できた'+drawn.length+'人を入手');
 }
-const failedImages=new Set();
+const failedImages=new Map();
+function faceURL(u){
+ if(u.masked||!xHandle(u.handle)||/^hidden_?\d+$/i.test(u.handle))return '';
+ const p=typeof u.avatar==='string'&&u.avatar.match(/^https:\/\/pbs\.twimg\.com(\/profile_images\/\d+\/[\w.-]+\.(?:jpe?g|png|webp|gif))(?:\?.*)?$/i);
+ return '/api/face?id='+u.handle.toLowerCase()+(p?'&p='+encodeURIComponent(p[1]):'')
+}
+function faceError(im){
+ const src=im.getAttribute('src');
+ if(failedImages.size>=256)failedImages.delete(failedImages.keys().next().value);
+ failedImages.set(src,Date.now()+12000);
+ im.remove()
+}
+
 const mon=u=>u.handle.replaceAll('_','').slice(0,2).toUpperCase();
 function avatar(u){
  const hue=[...u.handle].reduce((n,c)=>n*33+c.charCodeAt(0),1)%360;
- const src=u.masked?'':u.avatar||(u.live?'':'https://unavatar.io/x/'+u.handle+'?fallback=false');
- return '<div class="avatar'+rareClass(u)+'" style="--h:'+hue+'"><span>'+esc(mon(u))+'</span>'+(!src||failedImages.has(src)?'':'<img alt="" referrerpolicy="no-referrer" src="'+esc(src)+'" onerror="failedImages.add(this.getAttribute(&quot;src&quot;));this.remove()">')+'</div>'
+ const src=faceURL(u);
+ return '<div class="avatar'+rareClass(u)+'" style="--h:'+hue+'"><span>'+esc(mon(u))+'</span>'+(!src||failedImages.get(src)>Date.now()?'':'<img alt="" referrerpolicy="no-referrer" src="'+esc(src)+'" onerror="faceError(this)">')+'</div>'
 }
 function title(t,side=''){return '<div class="heading"><h2>'+t+'</h2>'+side+'</div>'}
 function result(){
@@ -981,6 +993,7 @@ const chapters=[
 ];
 const ticketNames=['特技交換券','パッシブ交換券'];
 function storyPrize(n){return {x:n%50===0?25:n%5===0?5:2,ticket:n%2?0:n%4?1:2}}
+function enemyRoster(foes){return foes.map((v,j)=>'<details><summary class="enemySummary">'+avatar(v)+(j<2?'前衛':'後衛')+'　'+esc(v.name)+'</summary><p>@'+esc(v.handle)+'</p><p>特技　'+esc(v.skills.map(a=>a.name).join(' / '))+'</p><p>パッシブ　'+esc(v.pass.map(a=>a.name).join(' / '))+'</p></details>').join('')}
 function storyMenu(stage){
  leaveResult();
  const n=max(1,min(stage||data.story+1,500,data.story+1)),i=Math.floor((n-1)/50),[title,line]=chapters[i],p=storyPrize(n),foes=storyTeam(storyCast,n);
@@ -991,7 +1004,7 @@ function storyMenu(stage){
  '<div class="row">'+btn('story:'+(start-10),'前の10','sub',start===1)+btn('story','最前線','sub')+btn('story:'+(start+10),'次の10','sub',start+10>min(500,data.story+1))+'</div>'+
  '<p>'+(n<=data.story?'クリア済み':'初回 ＋'+p.x+' Xコイン　'+(ticketNames[p.ticket-1]||''))+'</p>'+
  btn('episode:'+n,teamCards().length<4?'4人を編成する':'バトル開始','action yellow')+
- '<h3>敵の固定構成</h3><small>模擬戦で苦戦したチームほど後半に登場</small>'+foes.map((v,j)=>'<details><summary>'+(j<2?'前衛':'後衛')+'　'+esc(v.name)+'</summary><p>@'+esc(v.handle)+'</p><p>特技　'+esc(v.skills.map(a=>a.name).join(' / '))+'</p><p>パッシブ　'+esc(v.pass.map(a=>a.name).join(' / '))+'</p></details>').join(''))
+ '<h3>敵の固定構成</h3><small>模擬戦で苦戦したチームほど後半に登場</small>'+enemyRoster(foes))
 }
 function inventory(){
  dialog('アイテム一覧','<div class="summit">所持 Xコイン<h2>𝕏 '+data.coins+'</h2>追加ガチャ 1枚 1 X　・　ID指定 5 X</div>'+
@@ -1720,10 +1733,10 @@ async function paintX(size){
  write('𝕏 ガチャ',46,compact?54:87,compact?42:64);write('#Xガチャ',w-218,compact?52:80,32,'#dbbaff',180);
  write(title+(record?'　'+record:''),46,compact?112:174,compact?42:52);
  const photos=await Promise.all(list.map(u=>new Promise(resolve=>{
-  if(!u.avatar)return resolve(null);
-  const im=new Image(),timer=setTimeout(()=>resolve(null),3500);
+  const src=faceURL(u);if(!src)return resolve(null);
+  const im=new Image(),timer=setTimeout(()=>resolve(null),8000);im.crossOrigin='anonymous';
   im.onload=()=>{clearTimeout(timer);resolve(im)};im.onerror=()=>{clearTimeout(timer);resolve(null)};
-  im.src='/api/face?p='+encodeURIComponent(new URL(u.avatar).pathname)
+  im.src=src
  })));
  if(turn!==shareTurn)return;
  const top=compact?130:212,cols=list.length===1?1:compact&&list.length>6?5:2,rows=Math.ceil(list.length/cols),cw=(w-80)/cols,ch=(h-top-(compact?90:164))/rows;
@@ -2028,7 +2041,11 @@ function bootX(){
  if(typeof location==='undefined'||typeof document.createElement!=='function')return;
  if(saveLocked)return dialog('保存データを保護中','<p>元のデータを上書きせずに停止しました。端末の空き容量を確認して再読み込みしてね。</p>'+xb('xBackup','現在の保存内容を書き出す'));
  window.addEventListener('storage',e=>{if(e.key===saveKey&&e.newValue!==lastSaved){saveLocked=true;toast('別のタブで更新されました。再読み込みしてね')}});
- const route=()=>{const [kind,id]=location.hash.slice(1).split('=');if(!/^[a-f0-9]{32}$/.test(id))return;
+ const route=()=>{const [kind,id]=location.hash.slice(1).split('=');
+  if(kind==='stage'&&/^[1-9]\d{0,2}$/.test(id)&&+id<=500&&screen==='home'){
+   return dialog('STAGE '+id+'　敵の固定構成',enemyRoster(storyTeam(storyCast,+id))+xb('story','ストーリーへ'))
+  }
+  if(!/^[a-f0-9]{32}$/.test(id))return;
   (kind==='challenge'?openXInvite(id):kind==='room'?roomMenu(id):Promise.resolve()).catch(e=>toast(e.message))
  };
  window.addEventListener('hashchange',route);

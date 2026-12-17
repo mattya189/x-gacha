@@ -155,3 +155,24 @@ await draw('b',{op:stopped,coins:true,n:1},409)
 assert.equal((await ask('b','state')).credit,prior.credit)
 
 console.log('Interrupted draw, stale reply, navigation, receipt recovery and late debit protection OK')
+
+// Requests use only the public profile and the fixed X image host.
+const urls=[]
+global.fetch=async input=>{
+ const url=new URL(input);urls.push(url)
+ if(url.hostname==='api.fxtwitter.com'){
+  const h=url.pathname.split('/').pop()
+  return Response.json({user:{screen_name:h,protected:h==='locked',avatar_url:'https://pbs.twimg.com/profile_images/123/current_normal.jpg'}})
+ }
+ assert.equal(url.hostname,'pbs.twimg.com')
+ return url.pathname.endsWith('/current_normal.jpg')?new Response(new Uint8Array([1]),{headers:{'Content-Type':'image/jpeg'}}):new Response(null,{status:404})
+}
+const face=query=>app.fetch(new Request('https://test/api/face?'+query),env)
+assert.equal((await face('id=0526yyy')).status,200)
+assert.equal((await face('id=0526yyy&p=/profile_images/1/old.png')).status,200)
+assert.equal(urls.filter(x=>x.hostname==='api.fxtwitter.com').length,1)
+assert.equal((await face('id=locked')).status,404)
+assert.equal((await face('id=fixture1')).status,404)
+assert.equal((await face('id=a&p=https://other.test')).status,400)
+assert.equal((await face('id=a/b')).status,400)
+console.log('Avatar lookup, size fallback, cache, stale URLs and exclusions OK')

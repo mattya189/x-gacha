@@ -16,11 +16,11 @@ const check=async phase=>{
  }
  throw Error(phase)
 }
-assert.equal((await get('/')).status,503)
+assert.match(await (await get('/')).text(),/移行準備中/)
 src.DB.prepare('INSERT INTO xwallet(owner,edge,coins) VALUES(?,0,55)').bind(owner).run()
 for(let i=1;i<=42;i++)src.DB.prepare("INSERT INTO xcard(cid,owner,stats) VALUES(?,?,?)").bind(String(i),owner,JSON.stringify({sample:'テスト',i})).run()
 await check('seeded')
-assert.equal((await get('/')).status,503)
+assert.match(await (await get('/')).text(),/移行準備中/)
 assert.equal((await fetch(oldURL+'/migration/read',{method:'POST',body:JSON.stringify({nonce:'a'.repeat(72),phase:'seed',after:0,table:'xwallet'})})).status,403)
 src.DB.prepare('DELETE FROM xcard WHERE cid=?').bind('2').run()
 src.DB.prepare('UPDATE xwallet SET coins=95').run()
@@ -28,7 +28,7 @@ src.COPY_PHASE=env.COPY_PHASE='final'
 await check('checked')
 assert.equal(env.DB.prepare('SELECT count(*) as n FROM xcard').first().n,41)
 assert.equal(env.DB.prepare('SELECT coins FROM xwallet').first().coins,95)
-assert.equal((await get('/')).status,503)
+assert.match(await (await get('/')).text(),/移行準備中/)
 env.OPEN_GAME='yes';await tick()
 for(const [ids,status] of [[['1','42'],200],[['2'],409]])assert.equal((await get('/migration/check',{method:'POST',body:JSON.stringify({token,ids})})).status,status)
 for(const res of [await get('/'),await get('/',{headers:{cookie:'xg_ready=1'}}),await fetch(oldURL+'/migration/send')]){

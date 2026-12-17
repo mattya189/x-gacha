@@ -35,6 +35,7 @@ async function move63(env){
  const response=await fetch(source63+'/migration/read',{method:'POST',redirect:'error',headers:{'content-type':'application/json'},body:JSON.stringify({nonce,table,after:state.cursor,phase:state.phase})})
  if(!response.ok)throw Error('Source unavailable '+response.status)
  const {rows,last}=await response.json()
+ if(!Array.isArray(rows)||typeof last!=='boolean'||!last&&!rows.length)throw Error('Invalid migration page')
  const stmts=[],columns=(await db.prepare('PRAGMA table_info('+table+')').all()).results.map(r=>r.name)
  let cursor=state.cursor
  for(const row of rows){
@@ -66,8 +67,26 @@ export default {
    const row=await db.prepare("SELECT idx FROM cf_move WHERE id=1 AND phase=? AND cursor=? AND nonce=? AND expiry>?").bind(phase,after,nonce,Date.now()).first()
    return plain63(row&&cfTables[row.idx]===table?'ok':'no',row&&cfTables[row.idx]===table?200:403)
   }
-  let stage;try{stage=await db.prepare('SELECT phase FROM cf_move WHERE id=1').first()}catch{}
-  if(stage?.phase!=='live')return plain63('Xガチャは移行準備中です。現在のサイトで遊べます。\n'+source63,503)
+  let stage;try{stage=await db.prepare('SELECT phase,idx,cursor,expiry FROM cf_move WHERE id=1').first()}catch{}
+  if(path==='/migration/status')return Response.json({phase:stage?.phase||'initializing',step:stage?.idx||0,total:cfTables.length,offset:stage?.cursor||0,waiting:stage?.expiry>Date.now()},{headers:{'Cache-Control':'no-store'}})
+  if(path==='/migration/step'&&req.method==='POST'&&req.headers.get('Origin')===new URL(req.url).origin&&req.headers.get('X-Transfer')==='advance'&&stage?.phase!=='live'){
+   if(!['seed','final'].includes(env.COPY_PHASE))return plain63('not enabled',409)
+   try{await move63(env);return plain63('ok')}catch(e){return plain63(String(e.message).match(/^Source unavailable [0-9]+$/)?.[0]||'Sync paused',503)}
+  }
+  if(path==='/migration'&&stage?.phase!=='live'){
+   return new Response(`<!doctype html><meta charset=utf-8><title>Xガチャ 引き継ぎ状況</title><h1>Xガチャ 移行状況</h1><p id=state></p><button>同期を進める</button><script>
+    const statusLine=document.querySelector('#state'),btn=document.querySelector('button')
+    async function report(){const s=await (await fetch('/migration/status')).json();statusLine.textContent=s.phase+' ・ '+s.step+'/'+s.total+' ・ '+s.offset+(s.waiting?' 処理中':'');return s}
+    report()
+    btn.onclick=async()=>{btn.disabled=true;try{for(let n=0;n<1500;n++){
+     const r=await fetch('/migration/step',{method:'POST',headers:{'X-Transfer':'advance'}})
+     if(!r.ok){statusLine.textContent+=' '+await r.text();break}
+     const s=await report()
+     if(['checked','seeded','live'].includes(s.phase)||s.waiting)break
+    }}finally{btn.disabled=false}}
+   </script>`,{headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"frame-ancestors 'none'"}})
+  }
+  if(stage?.phase!=='live')return plain63('Xガチャは移行準備中です。現在のサイトで遊べます。\n'+source63,path==='/'?200:503)
   if(path==='/transfer'||path==='/'&&req.method==='GET'&&!req.headers.get('cookie')?.split(/; */).includes('xg_ready=1')){
    return new Response(cfTransfer,{headers:{'content-type':'text/html;charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'"}})
   }

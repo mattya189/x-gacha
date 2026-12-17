@@ -142,3 +142,15 @@ const refresh=Function('data','document','Date','setTimeout','function secondsLe
 refresh();assert.equal(caption.textContent,'あと10秒');assert.equal(button.disabled,true);
 now+=9999;tick();assert.equal(caption.textContent,'あと1秒');
 now++;tick();assert.equal(button.disabled,false);assert.equal(caption.textContent,'');
+
+// Exercise the same paging calculation used by ResizeObserver, including rotation.
+const hub=Function(read('ui.js').split('let hubObserver,hubIndex=0')[1].split('function fitHub')[0]+';return hubLayout')()
+for(const w of [275,340,450,560,720,960])for(let h=125;h<=900;h++){
+ const {pages,size,columns,gap}=hub(w,h,10)
+ assert.equal(Math.ceil(10/size),pages)
+ const rows=Math.ceil(size/columns)
+ assert((h-(pages>1?44+gap:0)-(rows-1)*gap)/rows>=44)
+}
+assert.equal(hub(340,290,10).pages,2)
+assert.equal(hub(340,475,10).pages,1)
+assert.equal(hub(960,360,10).pages,1)

@@ -80,3 +80,32 @@ textarea.xInput,input.xInput,.xPanel select{width:100%;padding:12px;border-radiu
 .xaMeter small,.xaLine small{display:block;font-size:13px;line-height:1.6;color:#d2c4ee}
 .xaLine .xRow{margin-bottom:0}.xaLine .xRow button.sub{padding:8px 5px;min-width:68px}
 .enemySummary{display:flex;align-items:center;gap:10px}.enemySummary .avatar{width:40px}.enemySummary:after{content:"＋";margin-left:auto}details[open]>.enemySummary:after{content:"−"}
+
+/* The available height excludes both app bars and the team strip. */
+#app main.battle{width:min(100%,1100px);margin:0 auto;align-self:stretch;overflow:hidden;padding-block:clamp(6px,1.6dvh,18px);gap:clamp(4px,1dvh,12px)}
+.battle .battleMenu{min-height:0;flex:1 1 0;margin:0 auto;padding:0 2px 5px;gap:clamp(5px,1.2dvh,14px)}
+.battle .heading{width:min(100%,960px);margin:0 auto}
+.battle .deckStrip{flex-wrap:nowrap;flex:none}
+.battle .deckStrip small{font-size:13px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:#c9bedf}
+.battle .deckTeam{flex:none;min-height:40px;font-size:14px}
+.battle .deckTeam span:last-child{margin-left:0}
+.battle .deckTeam .avatar+span:last-child{margin-left:14px}
+.hubPages{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:var(--hub-gap)}
+.hubPages [hidden]{display:none!important}
+.hubPages .modeTiles{flex:1 1 0;min-height:0;gap:var(--hub-gap);grid-auto-rows:0}
+.hubPages .modeTile{min-height:0;padding:clamp(7px,1.6vw,15px);border-radius:14px;font-size:clamp(13px,4vw,16px);justify-content:center}
+.hubPages .modeTile small{font-size:clamp(11px,3vw,13px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin-top:4px}
+.hubPages .modeTile>b{font-size:clamp(30px,6vw,58px);opacity:.18;top:5%;right:5%}
+.hubPages .modeTile:nth-child(3){background:linear-gradient(115deg,#902347,#b84552);border-color:#f3809e}
+.hubPages .modeTile:nth-child(4){background:linear-gradient(115deg,#154482,#116c99);border-color:#65bfe5}
+.hubPages .modeTile:nth-child(6){background:linear-gradient(115deg,#4f217c,#903bb0);border-color:#d08bff}
+.hubNav{display:flex;justify-content:center;align-items:center;gap:14px;flex:0 0 44px}
+.hubNav button{width:66px;height:44px;font-size:19px;padding:0}
+.hubNav output{min-width:56px;text-align:center;font-weight:800;font-variant-numeric:tabular-nums}
+@media(max-height:440px){
+ #app:has(main.battle)>header{display:none}
+ .battle .deckStrip{display:none}
+ .battle .fxHub .sub{padding:5px 10px}
+ .hubPages .modeTile{padding:5px 8px}
+}
+@media(max-height:305px){.hubPages .modeTile small{display:none}}

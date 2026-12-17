@@ -1,4 +1,4 @@
-# Xガチャ v59
+# Xガチャ v60
 
 [ゲームを開く](https://x-gacha.mattya189.chatgpt.site/)　｜　[更新前のソース](https://github.com/mattya189/x-gacha/tree/e875c3ca2ad75ccda87acc3eef86e419b15c8db8)　｜　[v42の10万戦の集計](docs/balance-v42.csv)
 

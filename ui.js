@@ -300,9 +300,17 @@ function bar(){
  return '<header><button class="brand" data-a="home"><b>𝕏<span>ガチャ</span></b></button><div class="tools">'+btn('items','<i>𝕏</i> '+fmt(data.coins),'xMoney')+btn('xPay',ico('clock')+'<span id="balance">'+tickets()+'/10</span>','xMoney')+actionIcon('sound','サウンド切替',data.sound?'audio':'mute')+'</div></header><nav>'+tabs.map(([k,i,n])=>btn(k,ico(i)+'<span>'+n+'</span>',(screen===k||k==='xMore'&&['battle','duel'].includes(screen)||k==='xSelect'&&screen==='result')?'active':'' )).join('')+'</nav>'
 }
 function render(){
+ hubObserver?.disconnect();
  visuals?.stop();
  if(screen==='fight'){clearTimeout(clockTimer);fight();return}
  app.innerHTML=bar()+'<main class="'+screen+'">'+({home,box,team,result,battle:battleHub,duel:ready}[screen])()+'</main>';refreshClocks();ticketView()
+ if(screen==='battle'){
+  fitHub()
+  if(typeof ResizeObserver!=='undefined'){
+   hubObserver??=new ResizeObserver(()=>fitHub())
+   hubObserver.observe($('.hubPages'))
+  }
+ }
 }
 function go(s){modal.close();screen=s;focusSlot=-1;render()}
 const modeList=[["📈", "急上昇"], ["📰", "総合ニュース"], ["🏆", "スポーツ速報"], ["🎬", "芸能ニュース"], ["💻", "ITニュース"], ["💹", "経済ニュース"], ["🕒", "今の時間"], ["📆", "曜日"], ["🍁", "季節の景色"], ["🎊", "年中行事"], ["☕", "日常"], ["🍱", "おうちごはん"], ["🍜", "外食"], ["🍰", "甘いもの"], ["🫖", "カフェ"], ["🐾", "犬と猫"], ["🦜", "いきもの"], ["🪴", "暮らし"], ["📚", "勉強"], ["💼", "仕事"], ["🎮", "ゲーム"], ["🕹️", "対戦ゲーム"], ["💎", "ソシャゲ"], ["🃏", "カード・ボドゲ"], ["📺", "アニメ"], ["📖", "漫画"], ["🎤", "推し活"], ["📡", "配信"], ["🎧", "音楽"], ["🎥", "映画・ドラマ"], ["🎨", "イラスト"], ["✍️", "小説・読書"], ["📷", "写真"], ["🧵", "手作り"], ["🤖", "模型・ホビー"], ["👗", "ファッション"], ["💄", "美容"], ["🖥️", "ガジェット"], ["🛠️", "開発・AI"], ["😂", "ネタ・大喜利"], ["⚾", "野球"], ["⚽", "サッカー"], ["🏀", "球技・競技"], ["🏃", "運動・筋トレ"], ["🏕️", "アウトドア"], ["✈️", "旅行"], ["🚃", "鉄道・交通"], ["🏍️", "車・バイク"], ["🌦️", "空と天気"], ["🏙️", "街歩き"]];
@@ -831,18 +839,52 @@ function aiPanel(h){
 function menuCard(k,caption,body,icon){
  return btn(k,'<b>'+ico(icon)+'</b><span>'+caption+'<small>'+esc(body)+'</small></span>','modeTile')
 }
+let hubObserver,hubIndex=0
+function hubLayout(width,height,count){
+ const columns=width>=860?5:width>=630?4:width>=465?3:2
+ const gap=width<465?8:12
+ const minHeight=width<360?74:78
+ const rows=Math.ceil(count/columns)
+ const paged=rows*minHeight+(rows-1)*gap>height
+ const room=height-(paged?44+gap:0)
+ const capacity=columns*Math.max(1,Math.floor((room+gap)/(minHeight+gap)))
+ const pages=Math.ceil(count/capacity)
+ // Balance the last page instead of leaving a single button on it.
+ const size=pages===1?count:columns*Math.ceil(count/(pages*columns))
+ return {columns,gap,pages,size}
+}
+function fitHub(step=0){
+ const wrap=$('.hubPages')
+ if(!wrap?.clientWidth)return
+ const grid=wrap.querySelector('.modeTiles'),items=[...grid.children],pager=wrap.querySelector('.hubNav')
+ const {columns,gap,pages,size}=hubLayout(wrap.clientWidth,wrap.clientHeight,items.length)
+ const page=(Math.floor(hubIndex/size)+step+pages)%pages
+ hubIndex=page*size
+ wrap.style.setProperty('--hub-gap',gap+'px')
+ grid.style.gridTemplateColumns='repeat('+columns+',minmax(0,1fr))'
+ grid.style.gridTemplateRows='repeat('+Math.ceil(size/columns)+',minmax(0,1fr))'
+ items.forEach((el,i)=>{el.hidden=i<hubIndex||i>=hubIndex+size})
+ pager.hidden=pages===1
+ pager.querySelector('output').textContent=(page+1)+' / '+pages
+}
 function battleHub(){
  const team=teamCards(),link=labels(team);
+ const modes=[
+  ['story','ストーリー',data.story+' / 500','book'],
+  ['tower','連勝の塔','第'+(data.run?.floor||1)+'階 ・ 最高'+data.best+'連勝','up'],
+  ['boss','トレンドボス',data.bossWin===dateKey()?'本日撃破済み':'初回撃破 ＋15 X','trophy'],
+  ['daily','本日の最強編成',gameRules[dayRule()],'swap'],
+  ['xDraft','デイリードラフト','12枚から4枚を選ぶ','cards'],
+  ['xArena','Xアリーナ','通常・週間 各20戦','trophy'],
+  ['duel','フリーバトル',link.join(' ・ ')||'4 vs 4　CPU対戦','battle'],
+  ['xFriends','フレンド対戦','挑戦状と対戦記録','team'],
+  ['summit','全国ランキング','連勝の塔 TOP 50','up'],
+  ['replay','リプレイ',data.replay?'前回のアリーナ戦':'対戦後に記録','play']
+ ]
  return title('バトル <small>'+data.wins+'勝</small>','<div class="fxHub">'+(visuals?btn('theater','演出','sub'):'')+btn('plans','作戦室','sub')+'</div>')+
- '<div class="battleMenu scroll"><div class="deckStrip">'+btn('team',team.map(v=>avatar(v)).join('')+'<span>編成 '+team.length+'/4</span>','deckTeam')+'<small>'+esc(plans[data.strategy||0])+' ・ '+esc(supers[data.ultimate||0])+'</small></div>'+
- '<div class="modeTiles">'+menuCard('story','ストーリー',data.story+' / 500　敵2,000人','book')+
- menuCard('tower','連勝の塔','第 '+(data.run?.floor||1)+' 階　最高 '+data.best+' 連勝','up')+
- menuCard('summit','全国ランキング','連勝の塔　TOP 50','trophy')+menuCard('boss','今日のトレンドボス',data.bossWin===dateKey()?'本日撃破済み':'初回撃破 ＋15 X','trophy')+
- menuCard('duel','フリーバトル',link.join(' ・ ')||'4 vs 4　CPU対戦','battle')+
- menuCard('xDraft','デイリードラフト','本日の12枚から4人を選択','cards')+menuCard('xArena','Xアリーナ','通常・週間大会　各20戦','trophy')+menuCard('xFriends','フレンド対戦','挑戦状と対戦記録','team')+menuCard('daily','本日の最強編成',gameRules[dayRule()],'swap')+
-
- menuCard('replay','リプレイ',data.replay?'前回のアリーナ戦':'対戦後に記録','play')+'</div>'+
- '<p class="hint">初めてなら「作戦室」でおまかせ編成</p></div>'
+ '<div class="battleMenu"><div class="deckStrip">'+btn('team',team.map(v=>avatar(v)).join('')+'<span>編成 '+team.length+'/4</span>','deckTeam')+'<small>'+(!team.length?'作戦室でおまかせ編成':esc(plans[data.strategy||0])+' ・ '+esc(supers[data.ultimate||0]))+'</small></div>'+
+ '<div class="hubPages"><div class="modeTiles">'+modes.map(m=>menuCard(...m)).join('')+'</div>'+
+ '<div class="hubNav" hidden><button class="sub" data-a="hubPage:-1" aria-label="前のページ">＜</button><output aria-live="polite"></output><button class="sub" data-a="hubPage:1" aria-label="次のページ">＞</button></div></div></div>'
 }
 function startMode(mode,enemy,opt={}){
  prepareParty();
@@ -1357,6 +1399,7 @@ function historyPanel(){
 }
 function act(code){
  let [k,p]=code.split(':'),b=battle;
+ if(k==='hubPage'&&screen==='battle')return fitHub(Number(p));
  if(saveLocked&& !['xBackup','close'].includes(k))return toast('保存保護中。ページを再読み込みしてね');
  if(!loading&&Object.hasOwn(xActions,k)){
   if(xLock)return;

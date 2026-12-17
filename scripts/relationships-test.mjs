@@ -12,6 +12,10 @@ global.fetch=async input=>{
  const url=new URL(input);reqs.push(url.pathname)
  if(url.pathname==='/2/profile/recovery'||url.pathname==='/recovery')return Response.json({code:404},{status:404})
  if(url.pathname==='/status/111222333')return Response.json({tweet:{id:'111222333',author:profile('recovery')}})
+ if(url.pathname==='/status/100000000030'||url.pathname==='/status/100000000031'){
+  const id=url.pathname.split('/').at(-1)
+  return Response.json({tweet:{id,author:profile(id.endsWith('0')?'alpha':'beta'),replying_to:root}})
+ }
  if(url.hostname==='search.yahoo.co.jp'){
   const q=url.searchParams.get('p')
   if(q==='ID:recovery')return Response.json({timeline:{entry:[{screenName:'recovery',id:'111222333'}]}})
@@ -29,8 +33,8 @@ global.fetch=async input=>{
  return Response.json({code:200,results:rows,cursor:{bottom:next?null:'cursor-value'}})
 }
 const op=()=>crypto.randomUUID().replaceAll('-','')
-async function ask(a,data={},expected=200,k='c'){
- const result=await app.fetch(new Request('https://local/api/x',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:k.repeat(48),a,...data})}),env)
+async function ask(a,data={},expected=200,k='c',ctx){
+ const result=await app.fetch(new Request('https://local/api/x',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:k.repeat(48),a,...data})}),env,ctx)
  const v=await result.json()
  assert.equal(result.status,expected,[a,v.error].join(' '));return v
 }
@@ -62,3 +66,14 @@ console.log('Four categories, pagination, public filtering, bidirectional replie
 
 now+=200000;revoked=false
 assert.equal((await ask('network',{cat:5,network:{handle:'recovery'}})).count,5)
+
+const jobs=[]
+const pre=await ask('network',spec(13),200,'d',{waitUntil(job){jobs.push(job)}})
+assert.equal(pre.count,2)
+assert(jobs.length)
+await Promise.all(jobs)
+const calls=reqs.length
+const quick=await ask('draw',{...spec(13),op:op(),n:1},200,'d')
+assert.equal(quick.items.length,1)
+assert.equal(reqs.length,calls)
+console.log('Warm social draw without a new outbound request OK')

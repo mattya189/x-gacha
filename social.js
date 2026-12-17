@@ -110,6 +110,28 @@ const edgeStamp=e=>{
 };
 // Use explicit reply metadata. A mention alone, a repost, or a quote is not evidence.
 const replyPath=url=>typeof url==='string'&&url.match(/^(?:https?:\/\/(?:www\.|mobile\.)?(?:twitter|x)\.com)?\/([a-z0-9_]{1,15})\/status\/(\d{8,21})(?:[?#/]|$)/i);
+// Only cache a public profile tied to the exact reply. Do not retain the post body.
+function rememberAuthor(t){
+ const u=t?.author,h=typeof u?.screen_name==='string'?u.screen_name.toLowerCase():'';
+ if(!t||!/^\d{8,21}$/.test(String(t.id))||!publicMember(u,h)||!graphID(u)||t.possibly_sensitive||t.reposted_by)return;
+ return graphCachePut('sender:'+t.id,graphCard(u),60000)
+}
+function prepareSender(v){
+ const key='sender:'+v.postId,prior=graphRead(key);
+ if(prior)return Promise.resolve(prior);
+ if(pauseUntil>Date.now())return Promise.resolve(null);
+ return once(key,async()=>{
+  const r=await reader(v.handle,v.postId)('',true,false,3800);
+  if(!restricted(r)&&String(r.tweet?.id)===v.postId)return rememberAuthor(r.tweet);
+ })
+}
+async function prepareFriends(rows){
+ // Sample without changing any candidate's draw weight. No background retries.
+ const pick=shuffle(rows.filter(v=>!graphRead('sender:'+v.postId))).slice(0,8);
+ for(let i=0;i<pick.length&&pauseUntil<=Date.now();i+=4){
+  await Promise.allSettled(pick.slice(i,i+4).map(prepareSender))
+ }
+}
 function publicReply(e,cutoff,now,authors){
  if(!e||e.protected||e.possiblySensitive||e.possibly_sensitive||e.reposted_by||e.retweet||e.retweetedStatus||e.retweetId||e.isRetweet||e.is_retweet||e.author?.protected||e.user?.protected)return;
  const time=edgeStamp(e);
@@ -140,6 +162,7 @@ async function friendRows(root,blocked){
     const authorID=row.author?.id??row.user?.id??row.userId;
     if(edge.from===h&&authorID&&String(authorID)!==root.id)continue;
     if(edge.to===h&&authorID)edge.senderId=String(authorID);
+    if(edge.to===h&&row.author)rememberAuthor(row);
     found.set(edge.id,edge)
    }};
    const [sent,received,timeline]=await Promise.all([searchPage('ID:'+h,1),searchPage('@'+h,1),reader('id:'+root.id,'')('/statuses?count=40&with_replies=1',false,false,6000)]);
@@ -157,7 +180,7 @@ async function friendRows(root,blocked){
    for(const r of samples){
     const id=String(r.id),txt=String(r.body??r.text??'').replace(/<[^>]*>/g,'').trim();
     if(!/^\d{8,21}$/.test(id)||found.has(id)||blocked.has('post:'+id)||edgeStamp(r)<cutoff||r.protected||r.possiblySensitive||r.retweet)continue;
-    if(!(r.inReplyTo||r.replyMentions?.length||r.replyUrl||r.isReply||txt.startsWith('@')))continue;
+    if(!(r.inReplyTo||r.replyMentions?.length||replyPath(r.replyUrl)||r.isReply||txt.startsWith('@')))continue;
     (authors.get(id)?.toLowerCase()===h?outbound:inbound).push(id)
    }
    for(let j=0;pending.size<8&&j<Math.max(outbound.length,inbound.length);j++){
@@ -187,7 +210,11 @@ async function friendRows(root,blocked){
   const out=v.from===h,handle=out?v.to:v.from;
   if(blocked.has(handle))continue;
   const row=counts.get(handle)||{handle,in:0,out:0};
-  if(out)row.out++;else {row.in++;row.postId=v.id;row.id=v.senderId}
+  if(out)row.out++;
+  else{
+   row.in++;
+   if(!row.postId||graphRead('sender:'+v.id)){row.postId=v.id;row.id=v.senderId}
+  }
   counts.set(handle,row)
  }
  return [...counts.values()].filter(v=>v.in&&v.out).sort((a,b)=>min(b.in,b.out)-min(a.in,a.out)||b.in+b.out-a.in-a.out).slice(0,30)
@@ -220,6 +247,7 @@ async function graphRoster(cat,spec,blocked,ctx,probe=false){
   if(blocked.has(v.handle)||seen.has(v.id||v.handle))return false;
   seen.add(v.id||v.handle);return true
  });
+ if(probe&&cat===13&&ctx?.waitUntil&&rows.length>=2)ctx.waitUntil(prepareFriends(rows));
  return {rows,more,partial,pages,root}
 }
 async function drawNetwork(cat,spec,n,blocked,recent,ctx){
@@ -231,10 +259,12 @@ async function drawNetwork(cat,spec,n,blocked,recent,ctx){
  for(let i=0;i<min(16,candidates.length)&&ready.length<max(2,n)&&Date.now()<deadline;i+=4){
   const batch=await Promise.all(candidates.slice(i,i+4).map(async v=>{
     if(v.profile)return {...v.profile,titles:[],phrases:[]};
-    if(pauseUntil>Date.now())return null;
-    const u=await (v.postId?once('profile:'+v.handle,()=>lookup(v.handle,v.postId)):networkProfile(v.handle)).catch(()=>null);
+    const key='sender:'+v.postId;
+    const prepared=v.postId&&(graphRead(key)||await inflight.get(key)?.catch(()=>null));
+    if(!prepared&&pauseUntil>Date.now())return null;
+    const u=prepared||await (v.postId?once('profile:'+v.handle,()=>lookup(v.handle,v.postId)):networkProfile(v.handle)).catch(()=>null);
     if(!u?.live||u.partial||v.id&&String(u.xid)!==v.id||u.handle.toLowerCase()!==v.handle)return null;
-    return u
+    return prepared?{...u,titles:[],phrases:[]}:u
   }));
   for(const u of batch){
    if(!u?.live||!u.xid||seen.has(u.xid)||u.xid===roster.root.id||unsafeText(u.name)||blocked.has(u.handle.toLowerCase()))continue;

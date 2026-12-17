@@ -440,6 +440,14 @@ async function pullProfiles(ids,rows,n,seq,stats={}){
  return seq===version?result.filter(Boolean):[]
 }
 const naming=new Set();
+function missingNames62(u){
+ return u.live&&!u.masked&&slotList(u).some((a,i)=>!u.edit?.[i]&&!a.post&&a.name===a.standard)
+}
+function repairNames62(u){
+ if(!u||u.pendingTitles||!missingNames62(u))return
+ u.repair62=true;u.pendingTitles=true
+ queueNames()
+}
 function nameProgress(){
  const n=drawn.filter(d=>data.box[d.h]?.pendingTitles).length;
  return n?'技名取得中 '+n+'枚':drawn.filter(d=>data.box[d.h]).length+'枚獲得'
@@ -449,8 +457,8 @@ async function fillNames(card){
  let result;
  for(let attempt=0;attempt<2;attempt++){
    try{
-     if(card.cid&&!card.outOfSync){result=await apiX('names',{id:card.cid},33000);break}
-     const r=await fetch('/api/titles?id='+encodeURIComponent(account(card))+'&xid='+encodeURIComponent(card.xid||'')+(card.deepTitles||card.discoveryPost?'&deep=1&exclude='+encodeURIComponent(card.discoveryPost||''):''),{signal:AbortSignal.timeout(33000),cache:'no-store'});
+     if(card.cid&&!card.outOfSync){result=await apiX('names',{id:card.cid},12500);break}
+     const r=await fetch('/api/titles?id='+encodeURIComponent(account(card))+'&xid='+encodeURIComponent(card.xid||'')+(card.deepTitles||card.discoveryPost?'&deep=1&exclude='+encodeURIComponent(card.discoveryPost||''):''),{signal:AbortSignal.timeout(12500),cache:'no-store'});
      if(r.ok){result=await r.json();break}
      if(r.status<500)break
    }catch{}
@@ -458,17 +466,23 @@ async function fillNames(card){
  }
  const u=data.box[h];
  if(!u?.pendingTitles||u.masked||account(u)!==account(card))return;
- const slots=slotList(u),seen=new Set(slots.filter((a,i)=>u.edit?.[i]).map(a=>a.name)),ids=new Set(),choices=[];
+ const slots=slotList(u),keep=(a,i)=>u.edit?.[i]||u.repair62&&(a.post||a.name!==a.standard);
+ const kept=slots.filter(keep),seen=new Set(kept.map(a=>a.name)),ids=new Set(kept.map(a=>a.post?.id).filter(Boolean)),choices=[];
+ if(u.rarePost){seen.add(u.rarePost.title);ids.add(u.rarePost.id)}
  for(const t of [...(result?.titles||[]),...(result?.phrases||[]),...u.titles,...(u.phrases||[])]){
    if(!t?.title||unsafeText(t.title)||xState.hidden?.includes(xHash('post:'+t.id))||(u.discoveryPost&&u.discoveryPost===String(t.id))||seen.has(t.title)||ids.has(t.id))continue;
    seen.add(t.title);ids.add(t.id);choices.push(t)
  }
- const titles=slots.map((a,i)=>u.edit?.[i]?null:choices.shift()||null);
- const names=slots.map((a,i)=>u.edit?.[i]?a.name:titles[i]?.title||a.standard);
- const rarePost=u.unique>0&&u.unique<=400?(result?.rarePost||(!u.cid?choices.shift():null)):null;
+ const titles=slots.map((a,i)=>keep(a,i)?u.titles[i]||null:choices.shift()||null);
+ const names=slots.map((a,i)=>keep(a,i)?a.name:titles[i]?.title||a.standard);
+ const rarePost=u.rarePost||(u.unique>0&&u.unique<=400?(result?.rarePost||(!u.cid?choices.shift():null)):null);
  const next=snapshot({...u,titles,rarePost:rarePost&&!unsafeText(rarePost.title)&&!xState.hidden?.includes(xHash('post:'+rarePost.id))?rarePost:null,phrases:choices.slice(0,14),fixed:{...u.fixed,names}},u.serial,u.day);
  delete next.pendingTitles;delete next.discoveryPost;delete next.deepTitles;
+ const firstTry=!u.repair62
+ next.repair62=true
+ if(missingNames62(next)&&u.deepTitles){next.deepTitles=true;next.discoveryPost=u.discoveryPost}
  data.box[h]=next;save();
+ if(firstTry&&missingNames62(next))setTimeout(()=>{if(data.box[h]===next&&!loading)repairNames62(next)},12500);
  const progress=$('#nameProgress');
  if(progress)progress.textContent=nameProgress();
  if(modal.open&&modal.querySelector('[data-naming="'+h+'"]')){
@@ -477,11 +491,11 @@ async function fillNames(card){
  }
 }
 function queueNames(){
- for(const u of owned()){
-   if(naming.size>=3)break;
+ for(const u of owned().reverse()){
+   if(naming.size>=3||loading)break;
    if(!u.pendingTitles||naming.has(u.uid))continue;
    naming.add(u.uid);
-   fillNames(u).finally(()=>{naming.delete(u.uid);queueNames()})
+   fillNames(u).catch(()=>{delete u.pendingTitles}).finally(()=>{naming.delete(u.uid);queueNames()})
  }
 }
 let drawLabel='';
@@ -721,6 +735,7 @@ function info(u){
  const h=cardId(u);
  const entries=u.storyEnemy?[['技の基準','固定'],['速さ補正','ID別']]:u.partial?[['プロフィール','未取得'],['直近の投稿への反応',fmt(u.reacts)]]:[['フォロワー',fmt(u.f)],['フォロー',fmt(u.b)],['投稿数',u.posts==null?'未取得':fmt(u.posts)],['メディア',u.m==null?'未取得':fmt(u.m)],['推定反応率',u.er==null?'未取得':u.er+'%'],['FF比',fmt(+(u.ratio||0).toFixed(2))],['開設年月',u.joined?.slice(0,7)],['経過',fmt(u.days)+'日']];
  const mine=Object.hasOwn(data.box,h)&&!u.boss&&screen!=='fight'&&!u.rental;
+ if(mine&&!u.repair62&&!u.pendingTitles&&missingNames62(u))repairNames62(u);
  if(mine&&typeof location!=='undefined')auditCard(u);
  const content=(items,passive)=>'<section class="'+(passive?'passive':'activeSkills')+'"><h3>'+(passive?'パッシブ':'スキル')+'</h3>'+items.map((a,i)=>
  '<div class="skill"><b><small>'+(a.exclusive&&!a.passive?'B':'#')+a.id+'</small> '+reading61(a.name)+'</b>'+
@@ -731,7 +746,7 @@ function info(u){
  (mine?'<p>コスト '+(u.rarity+1)+(validGrade(u.rolledGrade)?'　レア度補正 ＋'+5*u.rarity+'% ・ 会心と抵抗 ＋'+u.rarity:'　旧カード')+'</p>':'')+rareBox(u)+xCardPanel(u,mine)+'<div class="roleLine">'+roleText(u)+'　'+(frontFit(u)?'前衛向き':'後衛向き')+'</div>'+
  '<div class="metrics">'+['hp','atk','def','int','spd'].map((k,i)=>'<div>'+['HP','攻撃','防御','知力','速さ'][i]+' <b>'+u[k]+'</b></div>').join('')+'</div>'+
  (mine?'<div class="growNav">'+btn('grow:'+h,'◆ 育成　'+levelOf(u)+'凸　›','action yellow')+btn('moves:'+h,'技の移動　'+data.vault.length,'sub')+'</div><div class="row manage">'+btn('replace:'+h,data.team.includes(h)?'編成を確認':'編成に入れる','action blue')+btn('trash:'+h,ico('trash')+'捨てる','danger')+'</div>':'')+
- (mine&&u.pendingTitles?'<small data-naming="'+h+'">過去の投稿・返信も含めて抽選中…</small>':'')+
+ (mine&&u.pendingTitles?'<small data-naming="'+h+'">投稿・返信を確認中…</small>':mine&&missingNames62(u)?btn('xRepairNames:'+h,'空き枠の技名を再取得（'+slotList(u).filter(a=>a.post).length+'/6）','sub'):'')+
  '<div class="skills">'+content(u.skills,false)+content(u.pass,true)+'</div>'+
  (u.arena||u.boss?'':'<details><summary>入手時のデータと抽選値</summary><p>'+new Date(u.day).toLocaleString('ja-JP')+'</p><p>'+entries.map(x=>x.join(' ')).join('　')+'</p><p>スキル　'+u.seeds.slice(0,3).map(fmt).join(' / ')+'<br>パッシブ　'+u.seeds.slice(3).map(fmt).join(' / ')+'</p><p>'+source(u)+'</p></details>'),true)
 }
@@ -1704,7 +1719,7 @@ async function resumeX(check=false){
  try{
  let r;
  if(!check){
-  try{r=await apiX('draw',p,36000)}
+  try{r=await apiX('draw',p,p.cat===10||xNetwork(p.cat)?25000:14500)}
   catch(e){
    if(seq!==version)return;
    if(e.status<500&&e.status!==409)throw e;
@@ -1743,7 +1758,7 @@ async function resumeX(check=false){
   loading=false;operation=null;xLock=false;
   if(!check&&e.status<500&&e.status!==409){delete data.pendingX;save()}
   go('home');dialog('ガチャの確認', '<p>'+esc(e.status?e.message:'接続が途切れました。受取を再開してね。')+'</p><p>'+(data.pendingX?'同じ受付番号で確認します。':'消費はありません。')+'</p>'+xRow(xb(data.pendingX?'xResume':'close',data.pendingX?'受取再開':'閉じる'),!data.pendingX&&xNetwork(p.cat)?xb('xCat:'+p.cat,'取得設定'):xb('xSelect','カテゴリ変更')))
- }finally{clearInterval(clock);if(seq===version)xLock=false}
+ }finally{clearInterval(clock);if(seq===version){xLock=false;setTimeout(queueNames,0)}}
 }
 Object.assign(xActions,{
  xPull:p=>drawX(+p),xPaid:p=>drawX(+p,false,data.cat,true),xResume:()=>resumeX(true),xFate:()=>drawX(1,true),
@@ -1753,8 +1768,8 @@ Object.assign(xActions,{
  xCat:p=>xPick(+p),
  xListSave:p=>{const ids=[...new Set($('#handles').value.trim().split(/[\s,、]+/).map(h=>h.replace(/^@/,'').toLowerCase()))];if(ids.length<2||ids.length>500||!ids.every(xHandle))return toast('正しい公開IDを2〜500人分入力してね');data.lists[p]=ids;delete data.networks[p];data.cat=+p;save();go('home')},
  xPay:()=>dialog('無料ガチャ権 '+tickets()+' / 10','<p>1分ごとに1回、最大10回。Xコインなら待ち時間なし。</p><p>旧セーブ由来など、サーバーで確認できないコインで引いたカードは、挑戦状・週間大会・展示には使えません。</p>'+xRow(xb('xPaid:1','単発 1 X',!data.coins),xb('xPaid:10','10連 10 X',data.coins<10))),
- xMore:()=>dialog('その他',(data.badge?'<div class="xNote">称号　'+esc(data.badge)+'</div>':'')+xList([['battle','バトル'],['xDex:0','図鑑'],['xDex:7','実績・称号'],['xGallery','展覧会'],['items','アイテム'],['xShare:team','編成を共有'],['xSettings','演出・保存'],['xGuide','遊び方'],['xManual:0','戦闘ガイド'],['book:0','技を調べる']].map(([k,n])=>xb(k,n)))+'<p>Xガチャ v61 ・ 非公式ゲーム<br>能力はすべてゲーム専用。本人の知性・価値・性格とは無関係です。</p><details><summary>データの利用について</summary><p>Yahoo!リアルタイム検索とFxTwitterの公開情報を使います。入手情報は端末、対戦用の能力と抽選記録はサーバーにも保存。展示や対戦は選んだカード情報が他のプレイヤーに見えます。Xのパスワードは収集しません。削除済み投稿の検出には遅れが出ることがあります。</p></details>'),
- xManual:n=>manual61(+n),xChapter:n=>chapter61(+n),xShelf:n=>shelf61(+n),xGuide:()=>dialog('遊び方','<p>無料10連を引き、おすすめの4枚でストーリーへ。バトルの「戦闘ガイド」から技や状態異常を確認できるよ。報酬のコインで追加抽選。余ったカードは育成素材や継承用に使えるよ。</p>'+xRow(xb('home','ガチャ'),xb('xTeach','初戦の案内'),xb('plans','作戦室'))),
+ xMore:()=>dialog('その他',(data.badge?'<div class="xNote">称号　'+esc(data.badge)+'</div>':'')+xList([['battle','バトル'],['xDex:0','図鑑'],['xDex:7','実績・称号'],['xGallery','展覧会'],['items','アイテム'],['xShare:team','編成を共有'],['xSettings','演出・保存'],['xGuide','遊び方'],['xManual:0','戦闘ガイド'],['book:0','技を調べる']].map(([k,n])=>xb(k,n)))+'<p>Xガチャ v62 ・ 非公式ゲーム<br>能力はすべてゲーム専用。本人の知性・価値・性格とは無関係です。</p><details><summary>データの利用について</summary><p>Yahoo!リアルタイム検索とFxTwitterの公開情報を使います。入手情報は端末、対戦用の能力と抽選記録はサーバーにも保存。展示や対戦は選んだカード情報が他のプレイヤーに見えます。Xのパスワードは収集しません。削除済み投稿の検出には遅れが出ることがあります。</p></details>'),
+ xRepairNames:h=>{const u=data.box[h];repairNames62(u);if(u)info(u)},xManual:n=>manual61(+n),xChapter:n=>chapter61(+n),xShelf:n=>shelf61(+n),xGuide:()=>dialog('遊び方','<p>無料10連を引き、おすすめの4枚でストーリーへ。バトルの「戦闘ガイド」から技や状態異常を確認できるよ。報酬のコインで追加抽選。余ったカードは育成素材や継承用に使えるよ。</p>'+xRow(xb('home','ガチャ'),xb('xTeach','初戦の案内'),xb('plans','作戦室'))),
  xTeach:()=>{data.guide=true;data.guideOff=false;save();if(data.team.length===4)xActions.xFirst();else go('home')},
  xSettings:()=>dialog('演出・保存',xList([['lite','演出簡略化'],['vibrate','振動'],['soft','点滅を抑える'],['sound','効果音']].map(([k,v])=>xb('xToggle:'+k,v+'　'+(data[k]?'ON':'OFF'))))+xRow(xb('xBackup','セーブを書き出す'),xb('xRestore','移行前に復元'))+(data.lastSpeedX?'<div class="xNote">直近の抽選時間'+Object.entries(data.lastSpeedX).map(([n,[ms,c]])=>'<small>'+esc(xCats[c])+' ・ '+n+'枚　'+Number(ms)+' ms</small>').join('')+'<small>結果画面の準備まで。演出と画像読込を除く。</small></div>':'')+'<p>手持ちはこのブラウザに保存。書き出しには本人確認用の秘密情報が入るので他人には渡さないでね。</p>'),
  xToggle:p=>{data[p]=!data[p];data.effectMode=data.lite?2:data.soft?1:0;save();xActions.xSettings()},
@@ -2100,6 +2115,11 @@ function bootX(){
  if(data.queue.length)syncWins();
  render();
  if(owned().some(u=>u.pendingTitles))setTimeout(queueNames,0);
+ if(typeof window!=='undefined')setTimeout(()=>{
+ if(loading||document.hidden)return
+ for(const u of owned().reverse().slice(0,10))if(!u.pendingTitles&&!u.repair62&&missingNames62(u)&&u.cid){u.repair62=true;u.pendingTitles=true}
+ queueNames()
+ },3500);
  if(typeof location==='undefined'||typeof document.createElement!=='function')return;
  if(saveLocked)return dialog('保存データを保護中','<p>元のデータを上書きせずに停止しました。端末の空き容量を確認して再読み込みしてね。</p>'+xb('xBackup','現在の保存内容を書き出す'));
  window.addEventListener('storage',e=>{if(e.key===saveKey&&e.newValue!==lastSaved){saveLocked=true;toast('別のタブで更新されました。再読み込みしてね')}});

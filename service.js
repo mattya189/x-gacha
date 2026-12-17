@@ -183,7 +183,11 @@ async function poolFetch(c,p,goal,blocked,history,ctx,warm=false,db=null){
  const seen=new Set(history);
  const recent=u=>seen.has(u.handle.toLowerCase())||u.xid&&seen.has('#'+u.xid);
  const permitted=()=>[...bucket.ready.values()].filter(v=>!blocked.has(v.handle.toLowerCase()));
- const deadline=Date.now()+22000;
+ const deadline=Date.now()+(warm?14000:8500);
+ const enough=()=>new Set(permitted().filter(v=>!recent(v)).map(v=>v.xid||v.handle.toLowerCase())).size>=(shared?goal:Math.max(2,goal));
+ let notify,finished=false;
+ const ready=new Promise(resolve=>{notify=resolve});
+ const arrived=()=>{if(!warm&&enough()){finished=true;notify()}};
  const replenish=async (amount,tries)=>{
  let i=0;
  if(!bucket.todo.length){
@@ -203,14 +207,12 @@ async function poolFetch(c,p,goal,blocked,history,ctx,warm=false,db=null){
   bucket.todo=old.concat(fresh)
  }
  async function runner(){
-  while(bucket.todo.length&&bucket.ready.size<amount&&i++<tries&&Date.now()<deadline&&Date.now()>=pauseUntil){
+  while(!finished&&bucket.todo.length&&bucket.ready.size<amount&&i++<tries&&Date.now()<deadline&&Date.now()>=pauseUntil){
     const r=bucket.todo.pop(),h=r.handle.toLowerCase();
     if(bucket.ready.has(h))continue;
     const u=await once('profile:'+h,async()=>{
-     let v=await lookup(h,r.postId||'');
-     if(v?.retryLater&&pauseUntil<=Date.now()&&Date.now()<deadline){
-       for(let a=0;a<2&&v?.retryLater&&pauseUntil<=Date.now()&&Date.now()+4000<deadline;a++){await waitMs(250*2**a+Math.random()*100);v=await lookup(h,r.postId||'')}
-     }
+     // Skip slow candidates instead of retrying a single profile in series.
+     const v=await lookup(h,r.postId||'',warm?4500:Math.min(2600,Math.max(1,deadline-Date.now())));
      return v
     }).catch(()=>null);
     if(c>=14&&u?.handle?.toLowerCase()!==h)continue;
@@ -218,12 +220,20 @@ async function poolFetch(c,p,goal,blocked,history,ctx,warm=false,db=null){
     const copy={...u};
     if(c===9)Object.assign(copy,{titles:[],phrases:[],deepTitles:true,discoveryPost:r.postId||''});
     if(c!==9&&!copy.titles?.length&&r.snippet)copy.titles=[{id:r.postId,title:r.snippet}];
-    bucket.ready.set(h,copy)
+    bucket.ready.set(h,copy);arrived()
   }
  }
- await Promise.all(Array.from({length:min(4,amount)},runner))
+ await Promise.all(Array.from({length:min(warm?4:6,amount)},runner))
  };
- const fill=replenish;
+ const fill=async(amount,tries)=>{
+   if(warm)return replenish(amount,tries)
+   if(finished||Date.now()>=deadline)return
+   const job=replenish(amount,tries)
+   let t
+   try{await Promise.race([job,ready,new Promise(r=>{t=setTimeout(r,Math.max(0,deadline-Date.now()))})])}
+   finally{clearTimeout(t)}
+   if(finished||Date.now()>=deadline){finished=true;ctx?.waitUntil?.(job.catch(()=>{}))}
+ };
  if(bucket.ready.size>=48){
   for(const [k,v] of bucket.ready)if(recent(v)&&bucket.ready.size>24)bucket.ready.delete(k)
  }
@@ -246,7 +256,7 @@ async function poolFetch(c,p,goal,blocked,history,ctx,warm=false,db=null){
  if(shared&&available()<goal&&bucket.todo.length&&pauseUntil<=Date.now()&&Date.now()<deadline&&bucket.todo.some(r=>!recent(r))){
   await fill(bucket.ready.size+goal-available(),12);rows=permitted()
  }
- if(shared&&ctx?.waitUntil&&bucket.ready.size<48&&bucket.todo.length&&pauseUntil<=Date.now())ctx.waitUntil(fill(bucket.ready.size+5,7).catch(()=>{}))
+ if(shared&&ctx?.waitUntil&&bucket.ready.size<48&&bucket.todo.length&&pauseUntil<=Date.now()&&!finished)ctx.waitUntil(replenish(bucket.ready.size+5,7).catch(()=>{}))
  if(new Set(rows.map(u=>u.xid||u.handle)).size<(shared?goal:2))return [];
  return diverse(rows,history,goal)
 }
@@ -415,21 +425,25 @@ async function community({p,a,owner,now,day,wk,db,q,one,all,run,w,blocked,env,se
  }
  if(a==='names'){
   const v=await myCard(id),raw=v.raw,handle=v.handle,xid=raw.xid||'';
-  if(!raw.named){
+  const repair=raw.named&&Array.from({length:6},(_,i)=>!raw.titles?.[i]&&!v.mods[i]).some(Boolean)
+  if(!raw.named||repair&&(!raw.retryNamesAt||now>=raw.retryNamesAt)){
    const result=raw.deepTitles?await keywordTitles(handle,xid,raw.discoveryPost||''):await backgroundTitles(handle,xid);
-   const pool=new Map();
-   for(const t of [...(result?.titles||[]),...(result?.phrases||[]),...(raw.titles||[])]){
+   const pool=new Map(),used=new Set(),fixed=repair?Array.from({length:6},(_,i)=>raw.titles?.[i]||null):Array(6).fill(null);
+   for(const t of [...fixed,raw.rarePost])if(t){used.add(t.id);used.add(t.title)}
+   for(const t of [...(result?.titles||[]),...(result?.phrases||[]),...(raw.titles||[]),...(raw.phrases||[])]){
+    if(t&&(used.has(t.id)||used.has(t.title)))continue;
     if(!t?.title||pool.has(t.title)||String(t.id)===raw.discoveryPost||unsafeText(t.title)||blocked.has('post:'+t.id))continue;
-    pool.set(t.title,t)
+    pool.set(t.title,t);used.add(t.id)
    }
    const names=[...pool.values()];
-   raw.titles=names.slice(0,6);raw.named=true;
-   if(raw.unique>0&&raw.unique<=400&&names[6])raw.rarePost=names[6];
-   raw.phrases=names.slice(raw.rarePost?7:6,20);
+   raw.titles=fixed.map((t,i)=>t||(repair&&v.mods[i]?null:names.shift()||null));raw.named=true;
+   if(!raw.rarePost&&raw.unique>0&&raw.unique<=400&&names.length)raw.rarePost=names.shift();
+   raw.phrases=names.slice(0,14);raw.retryNamesAt=now+10000;
+   console.log('slot names',raw.titles.filter(Boolean).length,repair?'repair':'new');
    await run('UPDATE xcard SET stats=? WHERE cid=? AND owner=? AND stats=?',JSON.stringify(raw),id,owner,v.stats)
   }
   const fresh=(await myCard(id)).raw;
-  return {rarePost:fresh.rarePost&&!blocked.has('post:'+fresh.rarePost.id)?fresh.rarePost:null,titles:(fresh.titles||[]).filter(t=>t&&!blocked.has('post:'+t.id)),phrases:(fresh.phrases||[]).filter(t=>t&&!blocked.has('post:'+t.id))}
+  return {rarePost:fresh.rarePost&&!blocked.has('post:'+fresh.rarePost.id)?fresh.rarePost:null,titles:(fresh.titles||[]).map(t=>t&&!blocked.has('post:'+t.id)?t:null),phrases:(fresh.phrases||[]).filter(t=>t&&!blocked.has('post:'+t.id))}
  }
  if(a==='audit'){
   requireX(Array.isArray(p.posts)&&p.posts.length<=7&&xHandle(h));

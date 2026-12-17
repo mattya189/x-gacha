@@ -274,7 +274,12 @@ function reader(h,postId){return async (tail,post=false,legacy=false,ms=6000)=>{
       const r=await fetch('https://api.fxtwitter.com/'+(post?'status/'+postId:(legacy?'':'2/profile/')+h+tail),{signal:AbortSignal.timeout(ms),headers:{Accept:'application/json','User-Agent':'XGacha/2.0'}});
       if(r.status===429){pauseUntil=Date.now()+Math.max(15,Number(r.headers.get('Retry-After'))||30)*1000;return {http:429}}
       if(!r.ok){if(r.status===404){const j=await r.json().catch(()=>null);if(['suspended','protected'].includes(j?.reason))return {reason:j.reason}}return {unavailable:true,http:r.status}}
-      return (await r.json())||{}
+      const body=(await r.json())||{};
+      if(tail.startsWith('/statuses?')){
+       const tweets=body.results??body.tweets??body.timeline?.tweets??body.data?.tweets??body.data
+       if(Array.isArray(tweets))body.results=tweets.map(row=>{const t=row?.tweet||row;return {...t,id:String(t?.id_str??t?.id??''),author:t?.author||t?.user,text:t?.text||t?.full_text}})
+      }
+      return body
     }catch{return {http:0}}
   };
 }
@@ -293,9 +298,9 @@ async function keywordTitles(h,id,exclude){
  const read=reader(h,''),seen=new Set();
  const enough=()=>new Set(usable([...choices.values()]).map(t=>t.title)).size>=6;
  let cursor='',count=100;const diag=[],started=Date.now();
- for(let page=0;page<10&&Date.now()-started<11500&&pauseUntil<=Date.now();page++){
+ for(let page=0;page<10&&Date.now()-started<4500&&pauseUntil<=Date.now();page++){
   const path='/statuses?count='+count+'&with_replies=1'+(cursor?'&cursor='+encodeURIComponent(cursor):'');
-  const feed=await read(path,false,false,5200);
+  const feed=await read(path,false,false,2300);
   diag.push([feed.http??feed.code,feed.results?.length,Object.keys(feed).slice(0,6)]);
   if(restricted(feed))return {titles:[],phrases:[]};
   if([401,403].includes(feed.http??feed.code))break;
@@ -335,16 +340,29 @@ async function backgroundTitles(h,id){
  const author={screen_name:h,id},choices=new Map(),read=reader(h,'');
  let cursor='',pages=0,count=20,total=0,retries=0
  const seen=new Set(),start=Date.now()
- while(total<1000&&pages<12&&Date.now()-start<14500&&pauseUntil<=Date.now()){
-   const feed=await read('/statuses?count='+Math.min(count,1000-total)+'&with_replies=1'+(cursor?'&cursor='+encodeURIComponent(cursor):''),false,false,4200)
+ while(total<1000&&pages<12&&Date.now()-start<4200&&pauseUntil<=Date.now()){
+   const feed=await read('/statuses?count='+Math.min(count,1000-total)+'&with_replies=1'+(cursor?'&cursor='+encodeURIComponent(cursor):''),false,false,2100)
    if(restricted(feed)||[401,403].includes(feed.http??feed.code))return {titles:[],phrases:[]}
    if(!feed.results?.length){if(!pages&&feed.http===0&&retries++===0)continue;if(count>20&&feed.http===400){count=20;continue}break}
    const rows=feed.results.slice(0,1000-total)
    collectTitles(author,rows,choices);total+=rows.length;pages++
    const next=feed.cursor?.bottom??feed.cursor
    if(!next||typeof next!=='string'||seen.has(next)||next.length>4096)break
-   if(total>=300&&(Date.now()-start>5500||rows.length<40))break
+   if(total>=100&&choices.size>=12&&Date.now()-start>1300)break
    seen.add(next);cursor=next;count=100
+ }
+ // A profile lookup often contains just the discovery post. Use independent
+ // public author results if the timeline is missing or too short.
+ if(new Set([...choices.values()].map(t=>t.title)).size<6){
+   const hits=await searchPage('from:'+h,1)
+   for(const e of hits||[]){
+    const handle=e?.screenName??e?.user?.screenName
+    if(typeof handle!=='string'||handle.toLowerCase()!==h.toLowerCase()||!publicRows([e]).length||!hasKeyword(e,''))continue
+    const uid=e.user?.id??e.userId
+    if(id&&uid&&String(uid)!==String(id))continue
+    const text=(postBody(e)[0]||'').replace(/<[^>]+>/g,' ').replace(/&(?:#\d+|[a-z]+);/gi,' ')
+    collectTitles(author,[{id:String(e.id),author,text}],choices)
+   }
  }
  const list=[...choices.values()],result=dealTitles({},list);
  if(result.titles.length===6){
@@ -354,13 +372,14 @@ async function backgroundTitles(h,id){
  console.log('title recovery',pages,result.titles.length);
  return result
 }
-async function lookup(h,postId){
+async function lookup(h,postId,budget=0){
   const past=cache.get(h);
   if(past?.exp>Date.now())return dealTitles(past.val,past.choices);
 
   if(pauseUntil>Date.now())return unavailable;
   const hasPost=/^\d{8,21}$/.test(postId);
-  const read=reader(h,postId);
+  const baseRead=reader(h,postId),expires=Date.now()+budget;
+  const read=(tail,post,legacy,ms=6000)=>budget&&Date.now()>=expires?Promise.resolve({http:0}):baseRead(tail,post,legacy,budget?Math.min(ms,Math.max(1,expires-Date.now())):ms);
   const post=hasPost?await read('',true,false,5000):{};
   if(restricted(post))return {off:true};
   if([401,403,429].includes(post.http))return unavailable;

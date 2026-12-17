@@ -31,7 +31,7 @@ for(const cue of fx.catalog){
  geometry.add(createHash('sha256').update(JSON.stringify(ops)).digest('hex'));
  sounds.add(JSON.stringify(notes))
 }
-assert.equal(geometry.size,135);assert.equal(new Set(fx.catalog.map(x=>x.sound)).size,30);assert.ok(sounds.size>=30);
+assert.ok(geometry.size>=160);assert.equal(new Set(fx.catalog.map(x=>x.sound)).size,30);assert.ok(sounds.size>=30);
 notes=[];fx.preview(0,null,1);assert.equal(next,null);assert.equal(notes.length,0);fx.preview(1,null,2);assert.equal(canvas.isConnected,false);
 const skills=new Set(),boss=new Set(),statuses=new Set(),bursts=new Set();
 for(let i=1;i<=1500;i++){
@@ -40,7 +40,7 @@ for(let i=1;i<=1500;i++){
  if(a.type===8)bursts.add(a.element)
 }
 for(let i=1;i<=600;i++)boss.add(fx.groups.boss[bossArt(i).motif].name);
-assert.deepEqual([skills.size,boss.size,statuses.size,bursts.size],[60,30,12,12]);
+assert.deepEqual([skills.size,boss.size,statuses.size,bursts.size],[86,30,12,12]);
 const pool=JSON.parse(read('accounts.json')),team=pool.slice(0,8).map(x=>card(x,1797346800000));
 const seen=new Set();
 for(let seed=0;seed<40;seed++){

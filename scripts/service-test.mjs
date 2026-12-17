@@ -32,6 +32,12 @@ const draw=(k,p={},s=200)=>ask(k,'draw',{op:id(),cat:0,n:10,mode:10,...p},s);
 const same=id(),race=await Promise.all([draw('f',{op:same}),draw('f',{op:same})]);
 assert.deepEqual(race[0].items,race[1].items);
 assert.equal(DB.prepare("SELECT COUNT(*) AS n FROM xcard").first().n,10);
+// A migrated card has exactly one free reroll, checked on the server.
+const oldCid=race[0].items[0].cid
+await ask('f','reroll',{id:oldCid,slot:0,free61:true},400)
+DB.prepare("UPDATE xcard SET stats=json_remove(stats,'$.release61') WHERE cid=?").bind(oldCid).run()
+assert((await ask('f','reroll',{id:oldCid,slot:0,free61:true})).move>0)
+await ask('f','reroll',{id:oldCid,slot:1,free61:true},400)
 const A=await ask('a','state'),B=await ask('b','state');
 assert.equal(A.credit,30);
 const op=id(),first=await draw('a',{op});assert.equal(first.items.length,10);

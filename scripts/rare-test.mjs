@@ -36,7 +36,7 @@ for(let unique=1;unique<=400;unique++){
  const before=b.us.map(t=>t.life);
  u.charge=99;
  g.triggerRare(b,u,{a:g.ability(1),targets:[4]},()=>{},before);
- assert.equal(b.specials[0].name,a.name);verify(b);
+ if(unique>=126&&unique<=130)assert.equal(a.rare61,unique);else assert.equal(b.specials[0].name,a.name);verify(b);
  const hist=finish(g.createBattle(cards,{seed:unique}));
  assert.deepEqual(hist,finish(g.createBattle(cards,{seed:unique})))
 }

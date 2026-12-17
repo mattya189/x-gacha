@@ -65,7 +65,7 @@ const paged=Function('fetch',server.replace('export default','return'))(async ur
  if(url.endsWith('/example'))return Response.json({user:author});
  const q=new URL(url).searchParams;
  assert.equal(q.get('with_replies'),'1');
- assert.equal(q.get('count'),'20');
+ assert.equal(q.get('count'),q.has('cursor')?'100':'20');
  if(q.get('cursor')==='abc+=')return Response.json({results:rows.slice(1,5)});
  return Response.json({results:[rows[0],ancient,...Array(18).fill(0).map(()=>post('古い返信',0))],cursor:{bottom:'abc+='}})
 });

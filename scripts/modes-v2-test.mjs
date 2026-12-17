@@ -20,9 +20,9 @@ for(let i=0;i<10000;i++)odds[g.tierOf(g.draftNumbers([i])[0])]++;
 assert.deepEqual(odds,[5000,2800,1400,600,170,30]);
 for(const p of [true,false]){
  const set=new Set();for(let i=1;i<=1500;i++){
-  const a=g.ability(i,p);assert.ok(a.tags.length&&a.power>0&&!a.desc.includes('undefined'));set.add(a.type)
+  const a=g.ability(i,p);assert.ok(a.tags.length&&(a.custom?a.desc.length>10:a.power>0)&&!a.desc.includes('undefined'));set.add(a.type)
  }
- assert.equal(set.size,12)
+ assert.equal(set.size,13)
 }
 const team=pool.slice(0,8).map(u=>g.card(u));
 const finish=b=>{while(b.result===null){

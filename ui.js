@@ -63,11 +63,11 @@ const slotName=i=>(i%2?'パッシブ':'スキル')+(1+Math.floor(i/2));
 function rareClass(u){return rareId(u)?' f'+formIndex(u)+(formIndex(u)===2?' eternal':formIndex(u)===1?' radiant':''):''}
 function rareSymbol(u){return rareId(u)?formsX[formIndex(u)][4]+' ':''}
 function rareBox(u){
- const a=rarePower(u);
+ const a=u.special||rarePower(u);
  if(!a)return '';
  return '<section class="rareBox'+rareClass(u)+'"><small>'+rareSymbol(u)+rareLabel(u)+'個体 ・ '+a.tags[1]+' #'+a.id+'　継承不可</small><b>'+esc(a.name)+'</b>'+
- (a.eternal?'<strong>'+a.crest+' × '+a.cap+'　'+a.effect+(u.special?'　現在 '+u.charge+'/'+a.cap:'')+'</strong>':'')+
- '<div>'+esc(a.desc)+'</div></section>'
+ (a.eternal?'<strong>'+a.crest+' × '+a.cap+'　'+esc(a.effect)+(u.special?'　現在 '+u.charge+'/'+a.cap:'')+'</strong>':'')+
+ (u.rarePost?'<small>原技　'+esc(a.standard)+'　'+age61(u.rarePost)+'</small>':'')+'<div>'+esc(a.desc)+'</div>'+terms61(a)+'</section>'
 }
 const tag=u=>rareSymbol(u)+(rareLabel(u)?rareLabel(u)+'個体　':'')+esc(u.name)+'　#'+u.serial+' ・ '+levelOf(u)+'凸';
 const piece=(a,i)=>({id:a.id,name:a.name,post:a.post||null,passive:!!(i%2)});
@@ -79,7 +79,7 @@ function growth(u){
  '<div class="growHero"><b>'+levelOf(u)+' / 20 凸</b>　全能力 +'+levelOf(u)*5+'%<progress max="20" value="'+levelOf(u)+'"></progress></div>'+
  '<div class="growList">'+btn('limit:'+h,'限界突破　＋5%','action yellow',levelOf(u)>=20)+
  btn('moves:'+h,'技の移動　'+data.vault.length+'個','action blue')+
- btn('rolls:'+h,'技の再抽選　残り'+u.tickets+'回','sub')+'</div>'+
+ btn('rolls:'+h,'技の再抽選　残り'+(u.tickets+Number(!u.release61))+'回','sub')+(u.release61?'':'<p>v61更新特典　このカードは1枠だけ無料で再抽選可能。下の比較から変更点を確認できるよ。</p>')+compare61(u)+'</div>'+
  '<details><summary>強化と入手のルール</summary><p>同じIDの別カード1枚か、共通の欠片で1凸。このカード専用の抽選権を1回獲得。素材にしたカードの強化・技・抽選権は消えます。</p><p>捨てると6枠からランダムで1個（60%）、2個（35%）、3個（5%）の技を保管。名前と効果を同じ種類の枠に1回移せます。</p>'+
  grades.map((g,i)=>'<div class="wallet"><b style="color:'+colors[i]+'">'+g+'</b>捨てる ＋'+shardsFor({rarity:i})+'　／　1凸 '+5*shardsFor({rarity:i})+'</div>').join('')+'</details>')
 }
@@ -95,9 +95,9 @@ function moveMenu(u,roll,i=0){
  const h=u.uid,mode=roll?'rolls':'moves',slots=slotList(u);
  const available=data.vault.map((t,j)=>({t,j})).filter(({t})=>t.passive===!!(i%2));
  const current=piece(slots[i],i);
- dialog(roll?'技の再抽選':'技の移動','<h3>'+tag(u)+'</h3><p>'+(roll?'残り '+u.tickets+'回。50%で本人の投稿・返信から命名。候補がない場合は通常名。':'変更する枠を選択。捨てたカードの技を名前ごと引き継ぎます。')+'</p>'+
+ dialog(roll?'技の再抽選':'技の移動','<h3>'+tag(u)+'</h3><p>'+(roll?'残り '+(u.tickets+Number(!u.release61))+'回。50%で本人の投稿・返信から命名。候補がない場合は通常名。':'変更する枠を選択。捨てたカードの技を名前ごと引き継ぎます。')+'</p>'+
  '<div class="chooseSlot">'+[0,2,4,1,3,5].map(j=>btn(mode+':'+h+':'+j,'<small>'+slotName(j)+'</small>'+esc(slots[j].name),j===i?'picked':'')).join('')+'</div>'+
- describe(current)+(roll?btn('confirmRoll:'+h+':'+i,'この枠を再抽選','action yellow',!u.tickets):
+ describe(current)+(roll?btn('confirmRoll:'+h+':'+i,'この枠を再抽選','action yellow',!u.tickets&&u.release61):
  '<h3>保管中の'+(i%2?'パッシブ':'スキル')+'　'+available.length+'</h3>'+btn('moves:'+h+':'+(i%2?0:1),(i%2?'スキル':'パッシブ')+' '+(data.vault.length-available.length)+'個を見る','sub')+
  (available.length?'<div class="growList">'+available.reverse().map(({t,j})=>{
  const conflict=slots.some((a,k)=>k!==i&&k%2===i%2&&a.k===kind(t.id));
@@ -139,10 +139,10 @@ function growthAction(code){
  if(!Number.isInteger(i)||i<0||i>=6)return;
  if(op==='moves'||op==='rolls')return moveMenu(u,op==='rolls',op==='moves'&&arg==null&&data.vault[0]?.passive?1:i);
  const roll=op==='confirmRoll'||op==='rollSlot',t=data.vault[Number(num)];
- if(roll?!u.tickets:!t||t.passive!==!!(i%2)||slotList(u).some((a,k)=>k!==i&&k%2===i%2&&a.k===kind(t.id)))return;
- if(op.startsWith('confirm'))return dialog('技を上書きする？','<h3>'+tag(u)+' ・ '+slotName(i)+'</h3>'+describe(piece(slotList(u)[i],i))+(roll?'<p>抽選権を1回消費してランダムな技に変更。</p>':'<p>↓ 保管技を1個消費</p>'+describe(t))+'<p>元の技は消えます。</p><div class="row">'+btn((roll?'rolls:':'moves:')+h+':'+i,'戻る','sub')+btn((roll?'rollSlot:':'moveSlot:')+h+':'+i+':'+num,roll?'抽選する':'移す','action yellow')+'</div>');
+ if(roll?!u.tickets&&u.release61:!t||t.passive!==!!(i%2)||slotList(u).some((a,k)=>k!==i&&k%2===i%2&&a.k===kind(t.id)))return;
+ if(op.startsWith('confirm'))return dialog('技を上書きする？','<h3>'+tag(u)+' ・ '+slotName(i)+'</h3>'+describe(piece(slotList(u)[i],i))+(roll?'<p>'+(u.release61?'抽選権を1回消費':'v61特典で無料')+'でランダムな技に変更。</p>':'<p>↓ 保管技を1個消費</p>'+describe(t))+'<p>元の技は消えます。</p><div class="row">'+btn((roll?'rolls:':'moves:')+h+':'+i,'戻る','sub')+btn((roll?'rollSlot:':'moveSlot:')+h+':'+i+':'+num,roll?'抽選する':'移す','action yellow')+'</div>');
  const acquired=roll?randomMove(u,i):data.vault.splice(Number(num),1)[0];
- if(roll)u.tickets--;
+ if(roll){if(u.release61)u.tickets--;u.release61=true}
  changeSlot(u,i,acquired);justRemoved=null;opp=[];save();render();
  dialog(roll?'抽選結果':'移動完了','<h3>'+slotName(i)+'</h3>'+describe(acquired)+'<div class="row">'+btn('grow:'+h,'育成へ','sub')+btn('info:'+h,'カード詳細','action blue')+'</div>')
 }
@@ -175,6 +175,7 @@ function snapshot(raw,serial,day,legacy=false){
  const u=card(raw,day);
  const saved=raw.fixed;
  if(saved)for(const k of frozenFields)if(saved[k]!=null)u[k]=saved[k];
+ u.release61=raw.release61??!raw.fixed;
  u.uid='c.'+serial;u.serial=serial;
  u.priorities=[...(raw.priorities||[2,2,2])];
  u.titles=legacy?[]:(raw.titles||[]).map(x=>x?{...x}:null);
@@ -184,10 +185,11 @@ function snapshot(raw,serial,day,legacy=false){
    const changed=raw.edit?.[idx];
    if(changed){
      const def=ability(changed.id,passive);
-     return {...def,name:changed.name,standard:def.name,post:changed.post}
+     return {...def,name:!changed.post&&changed.name===oldAbility(def.id,passive).name?def.name:changed.name,standard:def.name,post:changed.post}
    }
    const def=saved?.ids?.[idx]?ability(saved.ids[idx],passive):a;
-   const name=saved?.names?.[idx]||entry?.title||def.name;
+   const prev=saved?.names?.[idx];
+   const name=prev&&!entry&&prev===oldAbility(def.id,passive).name?def.name:prev||entry?.title||def.name;
    return {...def,name,standard:def.name,post:entry}
  };
  u.skills=u.skills.map((a,i)=>make(a,i,false));u.pass=u.pass.map((a,i)=>make(a,i,true));
@@ -463,7 +465,8 @@ async function fillNames(card){
  }
  const titles=slots.map((a,i)=>u.edit?.[i]?null:choices.shift()||null);
  const names=slots.map((a,i)=>u.edit?.[i]?a.name:titles[i]?.title||a.standard);
- const next=snapshot({...u,titles,phrases:choices.slice(0,14),fixed:{...u.fixed,names}},u.serial,u.day);
+ const rarePost=u.unique>0&&u.unique<=400?(result?.rarePost||(!u.cid?choices.shift():null)):null;
+ const next=snapshot({...u,titles,rarePost:rarePost&&!unsafeText(rarePost.title)&&!xState.hidden?.includes(xHash('post:'+rarePost.id))?rarePost:null,phrases:choices.slice(0,14),fixed:{...u.fixed,names}},u.serial,u.day);
  delete next.pendingTitles;delete next.discoveryPost;delete next.deepTitles;
  data.box[h]=next;save();
  const progress=$('#nameProgress');
@@ -720,15 +723,15 @@ function info(u){
  const mine=Object.hasOwn(data.box,h)&&!u.boss&&screen!=='fight'&&!u.rental;
  if(mine&&typeof location!=='undefined')auditCard(u);
  const content=(items,passive)=>'<section class="'+(passive?'passive':'activeSkills')+'"><h3>'+(passive?'パッシブ':'スキル')+'</h3>'+items.map((a,i)=>
- '<div class="skill"><b><small>'+(a.exclusive&&!a.passive?'B':'#')+a.id+'</small> '+esc(a.name)+'</b>'+
- (a.post&&/^\d{8,21}$/.test(a.post.id)?'<div class="origin">'+esc(a.standard)+' · <a href="https://x.com/i/status/'+a.post.id+'" target="_blank" rel="noopener noreferrer">元の投稿 ↗</a></div>':'')+
+ '<div class="skill"><b><small>'+(a.exclusive&&!a.passive?'B':'#')+a.id+'</small> '+reading61(a.name)+'</b>'+
+ (a.post&&/^\d{8,21}$/.test(a.post.id)?'<div class="origin">'+reading61(a.standard)+' ・ '+age61(a.post)+' · <a href="https://x.com/i/status/'+a.post.id+'" target="_blank" rel="noopener noreferrer">元の投稿 ↗</a></div>':'')+
  (passive?'':'<div class="skillmeta">MP '+a.cost+' ・ CT '+a.ct+'手'+(mine?'<label>優先度<select aria-label="スキル'+(i+1)+'の優先度" data-user="'+h+'" data-priority="'+i+'">'+[0,1,2,3].map(n=>'<option value="'+n+'" '+(n===priority(u,i)?'selected':'')+'>'+['使わない','低','標準','高'][n]+'</option>').join('')+'</select></label>':'')+'</div>')+
- '<div class="tags">'+powerText(a)+'</div><details><summary>効果と相性</summary><span>'+esc(a.desc)+'</span><small>'+compatibility(a)+'</small></details></div>').join('')+'</section>';
- dialog('カード詳細','<div class="profile">'+avatar(u)+'<div><h2>'+esc(u.name)+'</h2><a href="https://x.com/'+esc(u.handle)+'" target="_blank" rel="noopener noreferrer">@'+esc(u.handle)+'</a></div><b style="color:'+colors[u.rarity]+'">'+(u.storyEnemy?'敵':u.partial?'仮':grades[u.rarity])+(u.serial?' <small>#'+u.serial+'</small>':'')+'</b></div>'+
+ '<div class="tags">'+powerText(a)+'</div><p class="brief61">'+esc(a.desc.split(/[。／]/)[0])+'</p><details><summary>効果と相性</summary><span>'+esc(a.desc)+'</span>'+terms61(a)+'<small>'+compatibility(a)+'</small></details></div>').join('')+'</section>';
+ dialog('カード詳細',inspect61(u)+'<div class="profile">'+avatar(u)+'<div><h2>'+esc(u.name)+'</h2><a href="https://x.com/'+esc(u.handle)+'" target="_blank" rel="noopener noreferrer">@'+esc(u.handle)+'</a></div><b style="color:'+colors[u.rarity]+'">'+(u.storyEnemy?'敵':u.partial?'仮':grades[u.rarity])+(u.serial?' <small>#'+u.serial+'</small>':'')+'</b></div>'+
  (mine?'<p>コスト '+(u.rarity+1)+(validGrade(u.rolledGrade)?'　レア度補正 ＋'+5*u.rarity+'% ・ 会心と抵抗 ＋'+u.rarity:'　旧カード')+'</p>':'')+rareBox(u)+xCardPanel(u,mine)+'<div class="roleLine">'+roleText(u)+'　'+(frontFit(u)?'前衛向き':'後衛向き')+'</div>'+
  '<div class="metrics">'+['hp','atk','def','int','spd'].map((k,i)=>'<div>'+['HP','攻撃','防御','知力','速さ'][i]+' <b>'+u[k]+'</b></div>').join('')+'</div>'+
  (mine?'<div class="growNav">'+btn('grow:'+h,'◆ 育成　'+levelOf(u)+'凸　›','action yellow')+btn('moves:'+h,'技の移動　'+data.vault.length,'sub')+'</div><div class="row manage">'+btn('replace:'+h,data.team.includes(h)?'編成を確認':'編成に入れる','action blue')+btn('trash:'+h,ico('trash')+'捨てる','danger')+'</div>':'')+
- (mine&&u.pendingTitles?'<small data-naming="'+h+'">投稿・返信から技名を取得中…</small>':'')+
+ (mine&&u.pendingTitles?'<small data-naming="'+h+'">過去の投稿・返信も含めて抽選中…</small>':'')+
  '<div class="skills">'+content(u.skills,false)+content(u.pass,true)+'</div>'+
  (u.arena||u.boss?'':'<details><summary>入手時のデータと抽選値</summary><p>'+new Date(u.day).toLocaleString('ja-JP')+'</p><p>'+entries.map(x=>x.join(' ')).join('　')+'</p><p>スキル　'+u.seeds.slice(0,3).map(fmt).join(' / ')+'<br>パッシブ　'+u.seeds.slice(3).map(fmt).join(' / ')+'</p><p>'+source(u)+'</p></details>'),true)
 }
@@ -759,7 +762,7 @@ function showBook(){
  const known=bookTab>=3?new Set(owned().filter(v=>rareId(v)&&rareId(v)<=400&&(rareId(v)>250)===(bookTab===4)).map(v=>rarePower(v).id)):new Set(owned().flatMap(u=>u[bookTab?'pass':'skills'].map(x=>x.id)));
  const pages=Math.max(1,Math.ceil(results.length/10));
  bookPage=Math.min(pages-1,Math.max(bookPage,0));
- $('.booklist').innerHTML=results.slice(bookPage*10,bookPage*10+10).map(a=>'<div class="skill"><b><small>'+(bookTab===2?'B':'#')+a.id+'</small> '+(bookTab===4?a.crest+'・'+a.effect:a.name)+(bookTab===1||bookTab>=3?'':'　<small>MP '+a.cost+' ・ CT '+a.ct+'手</small>')+(bookTab!==2&&known.has(a.id)?' <small>所持</small>':'')+'</b><div class="tags">'+powerText(a)+'</div><span>'+a.desc+'</span>'+(bookTab>=3?btn('rareTrial:'+(a.id+(bookTab===4?250:0)),ico('play')+'貸出で試す','sub tryRare'+(bookTab===4?' eternal':' radiant')):'')+'</div>').join('')||'<p>該当する技がありません</p>';
+ $('.booklist').innerHTML=results.slice(bookPage*10,bookPage*10+10).map(a=>'<div class="skill"><b><small>'+(bookTab===2?'B':'#')+a.id+'</small> '+reading61(bookTab===4?a.crest+'・'+a.effect:a.name)+(bookTab===1||bookTab>=3?'':'　<small>MP '+a.cost+' ・ CT '+a.ct+'手</small>')+(bookTab!==2&&known.has(a.id)?' <small>所持</small>':'')+'</b><div class="tags">'+powerText(a)+'</div><span>'+a.desc+'</span>'+(bookTab>=3?btn('rareTrial:'+(a.id+(bookTab===4?250:0)),ico('play')+'貸出で試す','sub tryRare'+(bookTab===4?' eternal':' radiant')):'')+'</div>').join('')||'<p>該当する技がありません</p>';
  $('.pagenav').innerHTML=btn('page:-1','前へ','sub',!bookPage)+'<small>'+results.length+' 件　'+(bookPage+1)+' / '+pages+'</small>'+btn('page:1','次へ','sub',bookPage>=pages-1);
  modal.querySelector('section').scrollTop=0
 }
@@ -774,7 +777,7 @@ function compatibility(a){
 }
 function help(){
  dialog('遊び方','<h3>集める</h3><p>ガチャで集めた最初の4人を自動編成。同じ人を引いても別のカードとして保存。能力と技名は入手時に固定し、同じ人はチームに1枚までです。名前を押すと詳細、スキル優先度、捨てる操作が開きます。</p>'+
- '<details><summary>Xコインと交換券</summary><p>最初に30 X。各カテゴリで無料権または1枚1 X、ID指定は5 X。取得できなければ消費しません。連勝の塔・ストーリー・毎日のボスで補充できます。特技とパッシブの交換券はストーリーの偶数ステージで交互に手に入ります。</p></details><details><summary>投稿が技名になる条件</summary><p>獲得後に本人の公開投稿・返信を20件まで確認し、異なる候補が6個未満で続きがあれば、さらに20件まで確認します。反応数に関係なくランダム抽選し、検索時の投稿も不足分に使います。スキルとパッシブに投稿中の短いフレーズを12文字以内で交互に割り振り、足りない分は通常名になります。名前だけが変わり、効果は図鑑と共通です。</p></details>'+
+ '<details><summary>Xコインと交換券</summary><p>最初に30 X。各カテゴリで無料権または1枚1 X、ID指定は5 X。取得できなければ消費しません。連勝の塔・ストーリー・毎日のボスで補充できます。特技とパッシブの交換券はストーリーの偶数ステージで交互に手に入ります。</p></details><details><summary>投稿が技名になる条件</summary><p>獲得後に本人の公開投稿・返信を年代別に抽選します。通常は20件から始め、時間と取得先の状況に応じて最大1,000件。全期間に候補があれば30日より前を65%の重みで選びます。取得できない年代は除外。反応数は使いません。スキルとパッシブに投稿中の短いフレーズを12文字以内で交互に割り振り、足りない分は通常名になります。名前だけが変わり、効果は図鑑と共通です。</p></details>'+
  '<details><summary>限界突破・技の移動</summary><p>カード詳細の育成から同じIDのカードか想いの欠片を使って、最大20凸まで強化。1凸で基本5能力＋5%と技の抽選権1回。捨てたカードの技は同じ種類の枠へ移せます。</p></details><h3>前衛と後衛</h3><p>編成で枠を押し、交代相手を選択。通常攻撃は生きている前衛を優先します。後衛を狙う技や列を貫く技もあります。4人未満なら不足分を借りて練習できます。</p>'+
  '<h3>自動戦闘</h3><p>速さに応じて水色のゲージが伸び、1,000で行動。緑はHP。全滅させると勝利。61手目から攻撃が強まり、81手目から回復が減少。通常100手、ボス160手で残りHP割合を比較します。前衛は被ダメージを10%軽減し、後衛は抵抗に加えて状態付与を5%回避。NとRはUR以上に与ダメージ＋15%。</p>'+
  '<details><summary>スキルとパッシブ</summary><p>各3つ。スキルはMPと再使用までの待ち時間（CT）が必要です。CTは自分の手番で減ります。作戦室で方針と行動条件を設定。個別条件を上から判定し、指定がなければ優先度と状況で判断します。MPは毎手1、通常攻撃で追加2、防御で追加3回復。弱体中でもパッシブは発動します。</p></details>'+
@@ -881,7 +884,7 @@ function battleHub(){
   ['summit','全国ランキング','連勝の塔 TOP 50','up'],
   ['replay','リプレイ',data.replay?'前回のアリーナ戦':'対戦後に記録','play']
  ]
- return title('バトル <small>'+data.wins+'勝</small>','<div class="fxHub">'+(visuals?btn('theater','演出','sub'):'')+btn('plans','作戦室','sub')+'</div>')+
+ return title('バトル <small>'+data.wins+'勝</small>','<div class="fxHub">'+btn('xManual:0','戦闘ガイド','sub')+(visuals?btn('theater','演出','sub'):'')+btn('plans','作戦室','sub')+'</div>')+
  '<div class="battleMenu"><div class="deckStrip">'+btn('team',team.map(v=>avatar(v)).join('')+'<span>編成 '+team.length+'/4</span>','deckTeam')+'<small>'+(!team.length?'作戦室でおまかせ編成':esc(plans[data.strategy||0])+' ・ '+esc(supers[data.ultimate||0]))+'</small></div>'+
  '<div class="hubPages"><div class="modeTiles">'+modes.map(m=>menuCard(...m)).join('')+'</div>'+
  '<div class="hubNav" hidden><button class="sub" data-a="hubPage:-1" aria-label="前のページ">＜</button><output aria-live="polite"></output><button class="sub" data-a="hubPage:1" aria-label="次のページ">＞</button></div></div></div>'
@@ -916,7 +919,8 @@ function rareTrial(unique){
 }
 function launch(cards,opt){
  if(battle)clearTimeout(battle.timer);
- battle=createBattle(cards,opt);battle.practice=!['arena','replay'].includes(opt.mode)&&cards.slice(0,4).some(u=>u.rental);
+ const old=opt.mode==='replay'&&!opt.engine&&typeof legacy60!=='undefined'
+ battle=old?legacy60.createBattle(cards.map(legacy60.arenaCard),opt):createBattle(cards,opt);battle.legacy=old;battle.practice=!['arena','replay'].includes(opt.mode)&&cards.slice(0,4).some(u=>u.rental);
  battle.startCards=cards;
  visuals?.stop();screen='fight';modal.close();fight();planTick();visuals?.battle(battle,false,data.sound?audio:null,effectMode(),data.speed)
 }
@@ -1279,7 +1283,7 @@ async function resumeRank(){
 }
 function replayMatch(){
  if(!data.replay)return toast('アリーナで対戦すると記録されます');
- launch(data.replay.cards.map(arenaCard),{mode:'replay',seed:data.replay.seed})
+ launch(data.replay.cards.map(arenaCard),{mode:'replay',engine:data.replay.engine,seed:data.replay.seed})
 }
 function extraAction(k,p){
  switch(k){
@@ -1362,7 +1366,7 @@ function tick(skip){
  const b=battle;
  if(!b||b.result!==null)return;
  clearTimeout(b.timer);
- do{advance(b)}while(skip&&b.result===null);
+ do{(b.legacy?legacy60.advance:advance)(b)}while(skip&&b.result===null);
  if(b.result!==null)settle(b);
  fight(!skip);planTick();
  visuals?.battle(b,skip,data.sound?audio:null,effectMode(),data.speed)
@@ -1371,7 +1375,7 @@ function fighter(u){
  const e=battle.last,l=e?.hits[u.i]||[],isAct=e?.i===u.i;
  const from=100*(e?.priorLife?.[u.i]??u.life)/u.hp,to=100*u.life/u.hp;
  const label=l.find(x=>x[0]==='−')||l.find(x=>x[0]==='+')||l.find(x=>x[0]!=='◆');
- const flags=[u.special?.eternal?'∞ '+u.charge+'/'+u.special.cap:'',...u.fx.map((n,i)=>n?statusList[i]:'').filter(Boolean),u.boss?'第'+(u.phase+1)+'形態　蓄積 '+u.stacks+'/'+u.boss.threshold:'',u.shield?'盾'+u.shield:'',u.guard?'防御':'',u.mute?'封印':'',u.burn?'火傷':'',u.weak?'防↓':'',u.buff?'攻↑':'',u.debuff?'攻↓':'',u.taunt?'挑発':''].filter(Boolean);
+ const flags=[u.special?.eternal?u.released?'∞ 解放済':'∞ '+u.charge+'/'+u.special.cap:'',...u.fx.map((n,i)=>n?statusList[i]:'').filter(Boolean),u.boss?'第'+(u.phase+1)+'形態　蓄積 '+u.stacks+'/'+u.boss.threshold:'',u.shield?'盾'+u.shield:'',u.guard?'防御':'',u.mute?'封印':'',u.burn?'火傷':'',u.weak?'防↓':'',u.buff?'攻↑':'',u.debuff?'攻↓':'',u.taunt?'挑発':''].filter(Boolean);
  return btn('inspect:'+u.i,avatar(u)+'<div class="meta"><b>'+esc(u.name)+'</b><div class="hp"><i style="width:'+to+'%;--prev:'+from+'%"></i></div><div class="gauge"><i style="width:'+u.gauge/10+'%"></i></div><small>'+(alive(u)?u.life+'　MP '+u.mp:'戦闘不能')+'</small></div>'+
  (flags.length&&alive(u)?'<span class="flags">'+flags.join(' ')+'</span>':'')+
  (label?'<strong class="hit '+(label.startsWith('+')?'heal':'')+'">'+esc(label)+'</strong>':''),
@@ -1387,7 +1391,7 @@ function fight(animate=false){
    return '<section class="squad '+(side?'foe':'')+'"><div class="slabel"><b>'+(b.opt.hostView?side?'YOU':'RIVAL':side?(b.opt.boss?'BOSS':b.opt.mode==='arena'||['friend','week'].includes(b.opt.source)?'RIVAL':'CPU'):'YOU')+'</b><span>'+us.filter(alive).length+' / '+us.length+'</span><small>BUZZ '+b.buzz[side]+'</small></div><div class="meter"><i style="width:'+b.buzz[side]+'%"></i></div><div class="lines">'+(us.length===1?fighter(us[0]):side?col(0)+col(2):col(2)+col(0))+'</div></section>'
  };
  const banner=done?'<strong class="outcome '+(b.comeback&&!b.result?'miracle':'')+'">'+[b.comeback?'逆転勝利！':'勝利！','敗北…','引き分け'][b.opt.hostView&&b.result!==2?1-b.result:b.result]+'</strong>'+(b.coins?' ＋'+b.coins+' X':'')+(b.ticket?' ＋'+ticketNames[b.ticket-1]:'')+(b.reward?' ◆ +'+b.reward:'')+(b.opt.delta!=null?' '+(b.opt.delta>0?'+':'')+b.opt.delta+' pt':''):e?'<span>'+esc(b.us[e.i].name)+'</span><b>'+esc(e.name)+'</b>':'<b>バトル開始！</b>';
- const rareFlash=b.specials?.map(x=>'<strong class="rareFlash '+(x.eternal?'eternal':'radiant')+'">'+(x.eternal?'∞ ':'✦ ')+esc(x.name)+(x.eternal?' ・ '+x.effect:'')+'</strong>').join('')||'';
+ const rareFlash=b.specials?.map(x=>'<strong class="rareFlash '+(x.eternal?'eternal':'radiant')+'">'+(x.eternal?'∞ ':'✦ ')+esc(x.name)+(x.eternal?' ・ '+esc(x.effect):'')+'</strong>').join('')||'';
  const actions=done?btn('xShare:fight','共有','sub')+btn('finish','戻る','sub')+btn('report','分析','sub')+btn('rematch',['story','tower'].includes(b.opt.mode)?'次へ':['arena','replay'].includes(b.opt.mode)?'再生':'再戦','action yellow'):
  btn('pause',ico(b.paused?'play':'pause')+(b.paused?'再開':'一時停止'),'sub')+btn('speed','×'+data.speed,'sub speed')+btn('skip',ico('fast')+'結果へ','sub');
  app.innerHTML='<div class="field '+(animate&&!effectMode()&&!b.paused?'fxOn ':'')+(data.speed>=4?'turbo ':'')+'" style="--beat:'+(done?1280:665/data.speed)+'ms"><div class="ftop"><b>'+(b.opt.mode==='rareTrial'?rareSymbol(b.us[0])+'体験戦':b.practice?'練習戦':b.opt.mode==='replay'?'再生':b.duel?'1 vs 1':b.opt.mode==='story'?'STAGE '+b.opt.stage:b.opt.mode==='tower'?b.opt.floor+'階':'AUTO')+' <span>'+b.step+'手'+(b.step>60?'　攻撃↑':'')+'</span></b>'+actionIcon('sound','サウンド切替',data.sound?'audio':'mute')+btn('log',ico('list')+'履歴','sub')+(!done?btn('exit','退出','sub'):'')+'</div>'+
@@ -1749,8 +1753,8 @@ Object.assign(xActions,{
  xCat:p=>xPick(+p),
  xListSave:p=>{const ids=[...new Set($('#handles').value.trim().split(/[\s,、]+/).map(h=>h.replace(/^@/,'').toLowerCase()))];if(ids.length<2||ids.length>500||!ids.every(xHandle))return toast('正しい公開IDを2〜500人分入力してね');data.lists[p]=ids;delete data.networks[p];data.cat=+p;save();go('home')},
  xPay:()=>dialog('無料ガチャ権 '+tickets()+' / 10','<p>1分ごとに1回、最大10回。Xコインなら待ち時間なし。</p><p>旧セーブ由来など、サーバーで確認できないコインで引いたカードは、挑戦状・週間大会・展示には使えません。</p>'+xRow(xb('xPaid:1','単発 1 X',!data.coins),xb('xPaid:10','10連 10 X',data.coins<10))),
- xMore:()=>dialog('その他',(data.badge?'<div class="xNote">称号　'+esc(data.badge)+'</div>':'')+xList([['battle','バトル'],['xDex:0','図鑑'],['xDex:7','実績・称号'],['xGallery','展覧会'],['items','アイテム'],['xShare:team','編成を共有'],['xSettings','演出・保存'],['xGuide','遊び方'],['book:0','技を調べる']].map(([k,n])=>xb(k,n)))+'<p>Xガチャ v50 ・ 非公式ゲーム<br>能力はすべてゲーム専用。本人の知性・価値・性格とは無関係です。</p><details><summary>データの利用について</summary><p>Yahoo!リアルタイム検索とFxTwitterの公開情報を使います。入手情報は端末、対戦用の能力と抽選記録はサーバーにも保存。展示や対戦は選んだカード情報が他のプレイヤーに見えます。Xのパスワードは収集しません。削除済み投稿の検出には遅れが出ることがあります。</p></details>'),
- xGuide:()=>dialog('遊び方','<p>無料10連を引き、おすすめの4枚でストーリーへ。報酬のコインで追加抽選。余ったカードは育成素材や継承用に使えるよ。</p>'+xRow(xb('home','ガチャ'),xb('xTeach','初戦の案内'),xb('plans','作戦室'))),
+ xMore:()=>dialog('その他',(data.badge?'<div class="xNote">称号　'+esc(data.badge)+'</div>':'')+xList([['battle','バトル'],['xDex:0','図鑑'],['xDex:7','実績・称号'],['xGallery','展覧会'],['items','アイテム'],['xShare:team','編成を共有'],['xSettings','演出・保存'],['xGuide','遊び方'],['xManual:0','戦闘ガイド'],['book:0','技を調べる']].map(([k,n])=>xb(k,n)))+'<p>Xガチャ v61 ・ 非公式ゲーム<br>能力はすべてゲーム専用。本人の知性・価値・性格とは無関係です。</p><details><summary>データの利用について</summary><p>Yahoo!リアルタイム検索とFxTwitterの公開情報を使います。入手情報は端末、対戦用の能力と抽選記録はサーバーにも保存。展示や対戦は選んだカード情報が他のプレイヤーに見えます。Xのパスワードは収集しません。削除済み投稿の検出には遅れが出ることがあります。</p></details>'),
+ xManual:n=>manual61(+n),xChapter:n=>chapter61(+n),xShelf:n=>shelf61(+n),xGuide:()=>dialog('遊び方','<p>無料10連を引き、おすすめの4枚でストーリーへ。バトルの「戦闘ガイド」から技や状態異常を確認できるよ。報酬のコインで追加抽選。余ったカードは育成素材や継承用に使えるよ。</p>'+xRow(xb('home','ガチャ'),xb('xTeach','初戦の案内'),xb('plans','作戦室'))),
  xTeach:()=>{data.guide=true;data.guideOff=false;save();if(data.team.length===4)xActions.xFirst();else go('home')},
  xSettings:()=>dialog('演出・保存',xList([['lite','演出簡略化'],['vibrate','振動'],['soft','点滅を抑える'],['sound','効果音']].map(([k,v])=>xb('xToggle:'+k,v+'　'+(data[k]?'ON':'OFF'))))+xRow(xb('xBackup','セーブを書き出す'),xb('xRestore','移行前に復元'))+(data.lastSpeedX?'<div class="xNote">直近の抽選時間'+Object.entries(data.lastSpeedX).map(([n,[ms,c]])=>'<small>'+esc(xCats[c])+' ・ '+n+'枚　'+Number(ms)+' ms</small>').join('')+'<small>結果画面の準備まで。演出と画像読込を除く。</small></div>':'')+'<p>手持ちはこのブラウザに保存。書き出しには本人確認用の秘密情報が入るので他人には渡さないでね。</p>'),
  xToggle:p=>{data[p]=!data[p];data.effectMode=data.lite?2:data.soft?1:0;save();xActions.xSettings()},
@@ -1934,7 +1938,7 @@ const xMission='更新後にガチャで獲得した登録済みカードを使�
 let draftX,weekX,inviteX,roomX,showX=[],gallerySort=0,gCat=-1,gPage=0;
 function watchX(m,source,hostView=false){
  getPrize(m.prize);
- launch(m.cards.map(arenaCard),{mode:'replay',source,seed:m.seed,expected:m.result,hostView});
+ launch(m.cards.map(arenaCard),{mode:'replay',engine:m.engine,source,seed:m.seed,expected:m.result,hostView});
 }
 function draftMenu(){
  const {line,pool,played,score,board}=draftX;
@@ -1995,6 +1999,7 @@ function applyHides(handles){
  if(!handles.length)return;
  const codes=new Set(handles),blocked={has:h=>!!h&&codes.has(xHash(h))};
  for(const u of owned()){
+  if(u.rarePost&&blocked.has('post:'+u.rarePost.id))delete u.rarePost;
   for(const [i,a] of slotList(u).entries())if(a.post&&blocked.has('post:'+a.post.id)){
    a.name=a.standard;a.post=null;u.fixed.names[i]=a.name;u.titles[i]=null;
    if(u.edit?.[i])Object.assign(u.edit[i],{name:a.name,post:null})
@@ -2007,13 +2012,14 @@ function applyHides(handles){
  for(const u of owned())if(blocked.has(account(u))){
   u.masked=true;u.name='非表示カード';u.avatar='';u.handle='hidden_'+u.serial;u.pendingTitles=false;
   for(const a of slotList(u)){a.name=a.standard;a.post=null}
-  u.titles=[];u.phrases=[];u.fixed.names=slotList(u).map(a=>a.name);
+  delete u.rarePost;u.titles=[];u.phrases=[];u.fixed.names=slotList(u).map(a=>a.name);
   u.edit=u.edit?.map((v,i)=>v?{...v,name:u.fixed.names[i],post:null}:null)
  }
  if(data.dex)for(const u of Object.values(data.dex.accounts))if(blocked.has(u.h?.toLowerCase())){u.h='hidden';u.name='非表示'}
  if(data.dailyBoss?.person&&blocked.has(account(data.dailyBoss.person)))delete data.dailyBoss;
  if(data.fateCard&&blocked.has(account(data.fateCard)))delete data.fateCard;
  if(data.fateCard?.titles)data.fateCard.titles=data.fateCard.titles.map(t=>blocked.has('post:'+t?.id)?null:t);
+ if(data.replay?.cards)for(const c of data.replay.cards){if(c.rarePost&&blocked.has('post:'+c.rarePost.id))delete c.rarePost;c.postIds?.forEach((id,i)=>{if(id&&blocked.has('post:'+id))c.moveset[i][1]=''})}
  if(data.replay?.cards?.some(v=>blocked.has(account(v))))delete data.replay;
  if(typeof storyCast!=='undefined')for(const r of storyCast)if(blocked.has(r[0].toLowerCase())){r[0]='hidden'+r[1];r[3]='非表示'}
 }
@@ -2022,7 +2028,7 @@ async function auditCard(u){
  if(!u.live||u.masked||auditX.has(u.uid))return;
  auditX.add(u.uid);
  try{
- const {hide,removed}=await apiX('audit',{handle:u.handle,xid:u.xid,posts:slotList(u).map(a=>a.post?.id).filter(Boolean)});
+ const {hide,removed}=await apiX('audit',{handle:u.handle,xid:u.xid,posts:slotList(u).map(a=>a.post?.id).concat(u.rarePost?.id).filter(Boolean)});
  if(hide)applyHides([xHash(account(u))]);
  if(removed.length)applyHides(removed.map(id=>xHash('post:'+id)));
  for(const [i,a] of slotList(u).entries())if(a.post&&(removed.includes(a.post.id)||unsafeText(a.name))){
@@ -2074,7 +2080,7 @@ async function signedGrowth(code){
  }
  growthLock=true;
  try{
-  const v=await apiX(a,{id:target.cid,slot:Number(arg),material,loot});
+  const v=await apiX(a,{id:target.cid,slot:Number(arg),material,loot,free61:!target.release61});
   if(a==='discard'){target.loot=v.loot;drop(h);return true}
   if(a==='restoreCard'){undoDrop();return true}
   if(a==='reroll')target.nextRollX=v.move;
@@ -2114,3 +2120,72 @@ function bootX(){
  }).catch(()=>toast('サーバーへの接続を確認してね'))
 }
 bootX()
+
+function age61(post){
+ const at=Number(post.date)||postTime61(post.id)
+ if(!at||!Number.isFinite(at)||at<1136073600000||at>Date.now())return ''
+ const days=(Date.now()-at)/86400000
+ const j=[5475,3650,2920,1825,1095,365,90,0].findIndex(d=>days>=d)
+ return '<span class="age61">'+['インターネット創世記','神話時代','古代文明','インターネット化石','黒歴史発掘','思い出の投稿','過去ログ','投稿'][j]+'　'+new Date(at).toLocaleDateString('ja-JP',{timeZone:'Asia/Tokyo'})+'</span>'
+}
+function guideRows61(){return `戦闘の流れ|4人を配置して、戦いは自動で進行。|ゲージ満了 → 継続ダメージ → 行動選択 → 攻撃・追撃 → 専用能力 → 手番終了。アイコンを押すと進行が止まり、残りCTや異常を確認できる。
+ステータス|物理は攻撃、魔法は知力、高いほど強い。|HPは耐久、速さはゲージの伸び、防御は通常の直接ダメージを軽減。会心は基本1.5倍、支援は回復・盾、抵抗は異常の受けにくさ。カードの凸は最大20回。
+前衛と後衛|前の2人が狙われやすい。|標準の直接攻撃は前衛で10%軽減。後衛は抵抗に5ポイント追加。後衛狙い・全体技には注意。同じ縦列の仲間が相方。片方の列が全滅すると残る列が対象になる。
+MPとCT|MPは初期5、上限8。CTは再使用までの待ち。|生存して自分の手番を終えるとMP+1。通常攻撃はさらに+2、防御なら+3。CT2の技は使用後、自分の次の2行動は使えず、その次で再使用。
+行動順|水色のゲージが1000で行動。|速さに応じて蓄積し、満了が同時なら抽選。遅延で減少、加速で増加。凍結中も行動は可能。全体の「1手」は誰か1人の手番。「2行動」は対象自身の手番2回。
+勝敗条件|全滅で決着。時間切れは残りHP率の合計。|基本100手、ボス160手。残り半分の2人は満タン1人と同点。ボスのHP率は4倍換算。61手目から攻撃圧が増し、81手目から回復減少。特殊ルールは例外あり。
+特技|1枚につき3枠。MPとCTを満たせば使える。|一言説明の下の「効果と相性」で詳細を確認。投稿名が違っても同じ技IDなら同じ性能。通常枠は継承可能。検索は標準名でもOK。
+パッシブ|常時効果や条件を満たした時に働く3枠。|MP不要。攻撃前、被弾、行動終了、味方脱落など条件は技ごとに異なる。忘却は通常パッシブ1枠を一時停止。戦闘開始時に確定済みの能力値は巻き戻さない。
+状態異常|対象の手番ごとに残り回数が減る。|付与判定は基本的に抵抗で防げる。同じ状態は長い残り時間を採用。行動不能を連続で付与できない。ボスへの睡眠・麻痺はゲージ−210。下から全40種を確認。
+スタック|条件を満たして貯める技ごとのカウント。|同じ名前でも技ごとに別管理。例として焔核融合は熱量が2ずつ、炎上中なら3ずつ増え、6で全体攻撃して0になる。戦闘終了時は持ち越さない。
+強化と弱体|攻撃上昇・盾などの恩恵と、敵による能力低下。|強化解除の対象は技によって異なる。攻撃強化を消しても永久成長は残る。敵に盾が多いなら防壁破壊、回復が多いなら回復阻害が有効。
+特殊個体|通常6枠に継承できない能力を1つ追加。|かがやく250種は条件発動。エターナル150種は固有の蓄積から1戦1回の解放へ。解放後も追加効果が続く。技図鑑から貸出戦を試せる。
+ダメージ計算|基本は攻撃能力 × 技倍率 × 防御補正。|防御補正は210÷（210＋有効防御）。攻撃100、威力150%、防御105なら補正前150、補正後100。前衛なら通常90。会心・強化・相性や固定攻撃では変わる。
+会心と回避|会心は威力を増やし、回避は命中を防ぐ。|直接攻撃には通常会心判定がある。連撃は打撃ごとに判定する技もある。暗闇は攻撃そのものの失敗率を25ポイント増やす。抵抗は状態異常用。
+追撃と反撃|追撃は攻撃に追加、反撃は被弾に反応。|追加の固定ダメージから反撃を繰り返さない。連撃と追撃は別扱い。逆鱗は同じ手の連撃をまとめて怒りを判定。
+防壁と蘇生|盾が先に減り、貫通ダメージはHPに届く。|盾の上限は原則最大HP。致死耐性は生き残り、蘇生は倒れてから復帰。予約は次の致死時に発動。使用上限は個別の説明を確認。
+AIと優先度|作戦室で全体の方針、カード詳細で個別の優先度を指定。|使わない・低・標準・高を設定。使える技の中から条件付き作戦や緊急回復、対象の状態を評価して選ぶ。MP不足や封印中は通常攻撃か防御。
+コンボ|状態を付けて消費すると追加効果が起きる。|炎上を起爆、感電を放電、毒を拡散。消費技は異常がなくても先に付与を試みる。抵抗された場合も基本効果は残る。相方の配置による連携も確認。
+ストーリー|500組の固定チームを順に攻略。|敵の技と配置を確認して対策。進めないときは後衛狙い、浄化、盾破壊を試す。同じステージでも行動順と会心で展開は変わる。
+連勝の塔|勝ち進むほど強い個体と遭遇。|敗北や終了で連勝を精算。5連勝の節目や到達階層に応じて報酬を確認。挑戦中の編成は開始画面で確認できる。
+トレンドボス|1体のボスに4人で挑む。|HP70%・35%付近で形態変化。専用技、蓄積、弱点は挑戦前に確認。割合ダメージには上限がある技もある。
+Xアリーナ|通常・週間の2部門。各コスト12で編成。|登録済みのカードを使用する。部門ごとの残り対戦数を確認。旧版の対戦記録は旧ルールで再生。
+挑戦状|対戦時の編成を保存して結果を再生。|相手と同時接続する必要はない。保存後に育成したカードの能力は以前の対戦に反映されない。技名は登録時点の表示を使用。
+特殊ルール|日替わりの制約に合わせて編成しよう。|回復禁止なら防壁、速度逆転なら低速キャラ、パッシブ禁止なら特技単体の強さを重視。ルール名は挑戦前に確認。`.split('\n').map(x=>x.split('|'))}
+function pager61(key,n,total){
+ return '<div class="pager61">'+btn(key+':'+(n+total-1)%total,'〈','sub')+'<b>'+(n+1)+' / '+total+'</b>'+btn(key+':'+(n+1)%total,'〉','sub')+'</div>'
+}
+function manual61(n){
+ const rows=guideRows61()
+ dialog('戦闘ガイド','<div class="lead61">0'+(n+1)+'　'+['戦闘の基本','カードと能力','戦術と計算','モード別ルール'][n]+'</div><div class="grid61">'+rows.slice(n*6,n*6+6).map(([t],i)=>btn('xChapter:'+(n*6+i),'<small>0'+(i+1)+'</small>'+t,'sub')).join('')+'</div>'+pager61('xManual',n,4)+xRow(xb('xShelf:0','異常一覧'),xb('xShelf:10','蓄積一覧'),xb('book:0','技図鑑')))
+}
+function chapter61(n){
+ const [t,short,long]=guideRows61()[n]
+ dialog(t,'<p class="lead61">'+short+'</p><p>'+long+'</p>'+pager61('xChapter',n,24)+xRow(xb('xManual:'+Math.floor(n/6),'目次へ'),n===8||n===9?xb('xShelf:'+(n===8?0:10),'一覧へ'):xb('book:0','技図鑑')))
+}
+function shelf61(n){
+ const is=n<10,idx=is?n:n-10,arr=is?states61:marks61.map((s,i)=>[s,side61[i]])
+ dialog(is?'状態異常　40種':'通常の蓄積　32種',arr.slice(idx*4,idx*4+4).map(([t,v],i)=>'<div class="stat61"><b>'+t+'</b><small>'+(is?'基本 '+duration61(idx*4+i)+'行動':'共通の解放効果')+'</small><br>'+v+'</div>').join('')+pager61('xShelf',n,18)+xRow(xb('xManual:1','目次へ'),xb('xShelf:'+(is?10:0),is?'蓄積一覧':'異常一覧')))
+}
+function inspect61(u){
+ if(screen!=='fight'||!u.fx)return ''
+ const buffs=u.fx.flatMap((n,i)=>n?['<details><summary>'+statusList[i]+'　残り'+n+'行動　'+esc(battle.us[u.source[i]]?.name||'')+'</summary>'+states61[i][1]+'</details>']:[])
+ const cells=[...u.skills,...u.pass].flatMap(a=>a.rune?[marks61[a.rune.t]+' '+(u.bank?.[(a.passive?'P':'S')+a.id]||0)+'/'+a.rune.cap+'　'+esc(a.name)]:[])
+ for(const [k,t,n] of [['intent','殺意',4],['sword','剣技',5],['heat','熱量',6],['dust','星屑',8],['offer','供物',3],['clock','秒針',12],['anger','怒り',4],['soul','魂',3],['grief','悲嘆',5],['focus61','集中',4]])if(u[k]!=null)cells.push(t+' '+u[k]+'/'+n)
+ return '<div class="inspect61"><b>第'+battle.step+'手　'+(battle.legacy?'旧ルール':'戦闘中')+'</b><p>HP '+u.life+'/'+u.hp+'　MP '+u.mp+'/8　盾 '+u.shield+'<br>ゲージ '+round(u.gauge)+'/1000　CT '+u.cd.join(' / ')+'</p>'+buffs.join('')+(cells.length?'<details open><summary>蓄積と発生源</summary>'+cells.join('<br>')+'</details>':'')+(u.released?'解放済み':'')+xRow(xb('xManual:0','戦闘ガイド'),xb('log','履歴'))+'</div>'
+}
+function compare61(u){
+ return '<details><summary>v60との技の比較</summary>'+slotList(u).map(a=>{
+ const old=enhance(oldAbility(a.id,a.passive),a.passive)
+ return '<div class="stat61"><small>旧　'+esc(old.name)+'</small><br>'+esc(old.desc)+'<p><b>今　'+esc(a.standard||a.name)+'</b><br>'+esc(a.desc)+'</p></div>'
+ }).join('')+'</details>'
+}
+function reading61(s){
+ const y={'零距離葬送':'ゼロレンジ','月蝕の牙':'げっしょくのきば','断罪執行':'だんざいしっこう','因果切断':'いんがせつだん','黒雨':'こくう','七閃残光':'しちせんざんこう','天墜':'てんつい','散華':'さんげ','雷葬回廊':'らいそうかいろう','腐敗庭園':'ふはいていえん','忘却の檻':'ぼうきゃくのおり','鏡界反転':'きょうかいはんてん','聖域の雫':'せいいきのしずく','白夜の祈祷':'びゃくやのきとう','不落の方舟':'ふらくのはこぶね','命脈転生':'めいみゃくてんせい','焔核融合':'えんかくゆうごう','千刃の記憶':'せんじんのきおく','星屑の輪舞':'ほしくずのろんど','奈落への供物':'ならくへのくもつ','逆鱗':'げきりん','黒曜の外殻':'こくようのがいかく','運命改竄':'うんめいかいざん','天理崩壊':'てんりほうかい','極光聖域':'きょっこうせいいき','六翼の裁定':'ろくよくのさいてい','星骸落下':'せいがいらっか','黄昏の戴冠':'たそがれのたいかん','奇跡の残滓':'きせきのざんし'}
+ return y[s]?'<ruby>'+esc(s)+'<rt>'+y[s]+'</rt></ruby>':esc(s)
+}
+function terms61(a){
+ const words=states61.filter(([s])=>a.desc.includes(s))
+ if(!words.length)return ''
+ return '<div class="terms61">'+words.map(([s,d])=>'<details><summary>'+s+'</summary>'+d+'</details>').join('')+'</div>'
+}

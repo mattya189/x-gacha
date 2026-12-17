@@ -109,3 +109,16 @@ textarea.xInput,input.xInput,.xPanel select{width:100%;padding:12px;border-radiu
  .hubPages .modeTile{padding:5px 8px}
 }
 @media(max-height:305px){.hubPages .modeTile small{display:none}}
+.grid61{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}
+.grid61 .sub{min-height:clamp(42px,9dvh,70px);font-size:14px;text-align:left;display:block;border:1px solid #294663;border-radius:14px;background:linear-gradient(125deg,#173451,#0c1a2f);padding:9px 11px}
+.grid61 small,.stat61 small,.age61{color:#81deff;font-size:11px;letter-spacing:.04em}
+.grid61 small{display:block;margin-bottom:3px}
+.pager61{display:flex;align-items:center;justify-content:space-between;margin:10px 0;font-size:13px;color:#b6c7e6}
+.pager61 button{min-width:62px}
+.lead61,.inspect61{background:#0f2339;color:#d5f3ff;padding:12px;border-left:3px solid #54d6ff;border-radius:6px;line-height:1.7;font-size:14px}
+.stat61{padding:10px 4px;border-bottom:1px solid #283c57;color:#c6d5ee;line-height:1.6;font-size:13px}
+.stat61 b{color:white;font-size:15px;margin-right:10px}
+.brief61{font-size:13px;line-height:1.5;margin:6px 0}
+.battle .fxHub .sub{padding-inline:7px;font-size:12px}
+@media(max-height:480px){.grid61{grid-template-columns:repeat(3,1fr);gap:5px}.grid61 small{display:none}.grid61 .sub{min-height:32px;padding:6px}.lead61{padding:5px}}
+.terms61{display:flex;flex-wrap:wrap;gap:4px;margin-block:6px}.terms61 details{font-size:12px;line-height:1.55;color:#cddcf3;background:#112a42;padding:4px 9px;border-radius:9px;margin:0}.terms61 summary{cursor:pointer;color:#9bdbff}rt{font-size:9px;color:#a6dfff}

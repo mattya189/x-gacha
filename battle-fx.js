@@ -29,7 +29,12 @@ comet/crown/hearts/rose/star blade/break/squares/pink/glass rise/heart/bubbles/m
 group('state','状態異常',statusList,`
 rise/flame/embers/fire/fire drop/snow/shards/ice/glass bolt/bolt/sparks/gold/zap arch/bubble/bubbles/lime/venom blade/drop/drops/rose/slash halo/moon/notes/moon/sleep
 helix/eye/hex/void/curse dart/break/sparks/sun/glass ray/seal/squares/pink/metal hook/sight/sparks/fire/jam chain/bars/hex/void/jam link/wave/notes/sky/chime
+drain/drop/bubbles/lime/venom storm/bubble/drops/void/venom drop/bomb/embers/sun/blast dart/flame/sparks/rose/fire link/eye/drops/lime/drain helix/break/squares/moon/curse
+chain/bolt/hex/gold/zap storm/eye/notes/pink/jam rise/eye/embers/void/curse hook/lock/shards/ice/slow rain/moon/hex/void/sleep chain/seal/sparks/sky/jam zip/eye/squares/moon/curse drop/clock/hex/rose/slow
+twin/heart/shards/void/curse drain/heart/embers/fire/drain blade/shield/shards/sun/glass halo/break/squares/pink/metal zip/lock/notes/moon/sleep helix/drop/drops/ice/venom
+drop/clock/embers/void/curse rise/flame/stars/gold/power fan/bubble/drops/lime/venom ray/bolt/sparks/sky/zap hook/seal/hex/rose/curse comet/crown/stars/gold/star ray/sight/shards/moon/shot triple/break/shards/fire/blast
 `);
+;[9,15,19,17,0,2,39,59,40,24,41,5,22,42,36,25,3,45,52,33,4,1,13,31,47,32].forEach((k,i)=>{groups.skill[61+i]={...groups.skill[k],name:cuts61[i][0]}})
 group('burst','状態連携',burstList,`
 storm/flame/shards/sun/blast beam/snow/sparks/sky/glass fan/bolt/shards/ice/zap rain/bubble/drops/lime/venom drain/heart/drops/rose/drain rise/star/plus/moon/revive
 drain/seal/squares/pink/curse pierce/break/shards/gold/shot triple/sight/sparks/rose/triple hook/crescent/shards/sun/metal drain/lock/notes/void/drain twin/wave/stars/ice/double

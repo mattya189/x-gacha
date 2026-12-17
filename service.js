@@ -23,6 +23,7 @@ function redactX(payload,blocked){
  if(!blocked.size||!payload)return payload;
  const scrub=u=>{
   if(!u||!u.handle)return;
+  if(u.rarePost&&blocked.has('post:'+u.rarePost.id))delete u.rarePost;
   if(u.titles)u.titles=u.titles.map(t=>blocked.has('post:'+t?.id)?null:t);
   if(u.phrases)u.phrases=u.phrases.filter(t=>!blocked.has('post:'+t?.id));
   if(u.postIds)u.postIds.forEach((id,i)=>{
@@ -251,7 +252,7 @@ async function poolFetch(c,p,goal,blocked,history,ctx,warm=false,db=null){
 }
 function issue(raw,cat,t){
  const seed=crypto.getRandomValues(new Uint32Array(1))[0],s=card(raw,t).seeds.map((n,i)=>n+statMix(seed+i));
- return {...raw,cat,day:t,rolledGrade:rollGrade(),cid:xID(),unique:rareRoll(Math.random,raw),drawIds:[draftNumbers(s.slice(0,3)),draftNumbers(s.slice(3))]}
+ return {...raw,release61:true,pendingTitles:!!raw.live,cat,day:t,rolledGrade:rollGrade(),cid:xID(),unique:rareRoll(Math.random,raw),drawIds:[draftNumbers(s.slice(0,3)),draftNumbers(s.slice(3))]}
 }
 function verified(raw,lv=0,mods=[],fair=false,plan={},unit={}){
  let v=card(raw,raw.day),moveset=v.skills.flatMap((a,i)=>[a,v.pass[i]]).map((a,i)=>[mods[i]||a.id,!mods[i]?raw.titles?.[i]?.title||a.name:'']);
@@ -357,7 +358,7 @@ async function xService(req,env,ctx){
 function duelX(cards,seed,opt={}){
  const b=createBattle(cards.map(arenaCard),{...opt,seed});
  while(b.result===null)advance(b);
- return {cards,seed,result:b.result,steps:b.step}
+ return {engine:61,cards,seed,result:b.result,steps:b.step}
 }
 function draftPool(day,blocked){
  const rng=seeded(statMix(day)),source=CAST.filter(v=>!blocked.has(v[0].toLowerCase())),out=[];
@@ -422,14 +423,16 @@ async function community({p,a,owner,now,day,wk,db,q,one,all,run,w,blocked,env,se
     pool.set(t.title,t)
    }
    const names=[...pool.values()];
-   raw.titles=names.slice(0,6);raw.named=true;raw.phrases=names.slice(6,20);
+   raw.titles=names.slice(0,6);raw.named=true;
+   if(raw.unique>0&&raw.unique<=400&&names[6])raw.rarePost=names[6];
+   raw.phrases=names.slice(raw.rarePost?7:6,20);
    await run('UPDATE xcard SET stats=? WHERE cid=? AND owner=? AND stats=?',JSON.stringify(raw),id,owner,v.stats)
   }
   const fresh=(await myCard(id)).raw;
-  return {titles:(fresh.titles||[]).filter(t=>t&&!blocked.has('post:'+t.id)),phrases:(fresh.phrases||[]).filter(t=>t&&!blocked.has('post:'+t.id))}
+  return {rarePost:fresh.rarePost&&!blocked.has('post:'+fresh.rarePost.id)?fresh.rarePost:null,titles:(fresh.titles||[]).filter(t=>t&&!blocked.has('post:'+t.id)),phrases:(fresh.phrases||[]).filter(t=>t&&!blocked.has('post:'+t.id))}
  }
  if(a==='audit'){
-  requireX(Array.isArray(p.posts)&&p.posts.length<=6&&xHandle(h));
+  requireX(Array.isArray(p.posts)&&p.posts.length<=7&&xHandle(h));
   const removed=p.posts.filter(v=>blocked.has('post:'+v));
   if(!blocked.has(h)){
    const profile=await reader(h,'')('');
@@ -493,13 +496,18 @@ async function community({p,a,owner,now,day,wk,db,q,one,all,run,w,blocked,env,se
   if(a==='reroll'||a==='inherit'){
    const i=p.slot;requireX(Number.isInteger(i)&&i>=0&&i<6);
    const ids=Array.from({length:6},(_,j)=>v.mods[j]||v.raw.drawIds[j%2][Math.floor(j/2)]),used=ids.filter((_,j)=>j!==i&&j%2===i%2).map(kind);
-   if(a==='reroll'){requireX(v.rolls>0);result.move=numberDraw(used,ids[i])}
+   const free=a==='reroll'&&p.free61===true&&!v.raw.release61;
+   if(a==='reroll'){
+    requireX(free||!p.free61&&v.rolls>0,'再抽選権を確認してね');
+    if(free)update("UPDATE xcard SET stats=json_set(stats,'$.release61',1) WHERE cid=?",id)
+    result.move=numberDraw(used,ids[i])
+   }
    else{
     const loot=await one('SELECT * FROM xloot WHERE id=? AND owner=? AND used=0',p.loot,owner);
     requireX(loot&&loot.slot%2===i%2&&!used.includes(kind(loot.move)),'登録済みの保管技が必要です');
     result.move=loot.move;update('UPDATE xloot SET used=1 WHERE id=?',p.loot)
    }
-   v.mods[i]=result.move;update('UPDATE xcard SET moves=?,rolls=rolls-? WHERE cid=?',JSON.stringify(v.mods),Number(a==='reroll'),id)
+   v.mods[i]=result.move;update('UPDATE xcard SET moves=?,rolls=rolls-? WHERE cid=?',JSON.stringify(v.mods),Number(a==='reroll'&&!free),id)
   }
   const out=await db.batch([q('UPDATE xwallet SET shards=shards+?,rev=rev+1,lastop=? WHERE owner=? AND rev=?',delta,reqid,owner,w.rev),...ops]);
   requireX(out[0].meta.changes,'変更が競合しました',409);return result

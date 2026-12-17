@@ -1,3 +1,9 @@
+function feedTime61(id){
+ if(!/^\d{16,20}$/.test(String(id)))return 0
+ const t=Number(BigInt(id)>>22n)+1288834974657
+ return t<=Date.now()?t:0
+}
+
 // Return handles, post IDs and at most one short fallback title, never full timelines.
 const channels=`📈 急上昇 トレンド入り 急上昇 話題沸騰 大反響 初公開 トレンド入りした 解禁 サプライズ 話題の まさかの 速報 バズってる 注目の 突然の発表 神回 新情報 リアルタイム おすすめ欄 タイムライン 初登場
 📰 総合ニュース ニュース 速報 報道 号外 記者会見 取材 発表 国内ニュース 国際情勢 続報 最新情報 政府 社会問題 統計 現地 新制度 報道発表 政策 会見 共同通信
@@ -217,7 +223,7 @@ function phrase(text){
    for(const word of part.split(/[\s・／/]+/u))add(word,4);
    for(const m of part.matchAll(/[一-龯々ァ-ヺーA-Za-z0-9０-９]{2,}/gu))add(m[0],0);
  }
- return [...candidates].sort((a,b)=>b[1]-a[1])[0]?.[0];
+ const top=[...candidates].sort((a,b)=>b[1]-a[1]).slice(0,4);const near=top.filter(x=>x[1]>=top[0][1]-3);return near[Math.floor(Math.random()*near.length)]?.[0];
 }
 // Keep only eligible snippets and IDs. Sample posts before deduplicating names.
 function collectTitles(author,rows,own=new Map()){
@@ -231,18 +237,27 @@ function collectTitles(author,rows,own=new Map()){
    const clean=p.text.replace(/\r?\n/g," 。 ").replace(/https?:\/\/\S+|www\.\S+|@[A-Za-z0-9_]+/gi,' ').replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g,' ').replace(/\s+/gu,' ').trim();
    if(!/[\p{Letter}\p{Number}]/u.test(clean)||/\d[\d -]{8,}\d/.test(clean))continue;
    const title=phrase(clean);
-   if(title&&title.length<=100)own.set(p.id,{title,id:p.id})
+   if(title&&title.length<=100){
+     const date=Number(p.created_timestamp||0)*1000||Date.parse(p.created_at)||feedTime61(p.id)
+     own.set(p.id,{title,id:p.id,...(date>1136073600000&&date<=Date.now()?{date}:{})})
+   }
  }
  return own
 }
 const titleLimit=20;
 function dealTitles(val,choices){
- const unique=[],seen=new Set();
- for(const t of shuffle(choices)){
-   if(seen.has(t.title))continue;
-   seen.add(t.title);unique.push(t);
-   // Bound saved reroll data after sampling from the full pool.
-   if(unique.length===20)break
+ const unique=[],seen=new Set(),ids=new Set(),bins=[[],[],[],[],[],[],[],[]],weights=[20,15,15,15,15,10,10,10];
+ for(const t of shuffle([...choices])){
+  if(!t||ids.has(t.id)||seen.has(t.title))continue
+  ids.add(t.id);seen.add(t.title)
+  const at=t.date||feedTime61(t.id),age=(Date.now()-at)/86400000
+  bins[at&&age>=0?[7,30,91,365,1095,1825,Infinity].findIndex(n=>age<=n):7].push(t)
+ }
+ while(unique.length<20){
+  const total=bins.reduce((s,x,i)=>s+(x.length?weights[i]:0),0)
+  if(!total)break
+  let r=Math.random()*total
+  for(let i=0;i<8;i++)if(bins[i].length&&(r-=weights[i])<0){unique.push(bins[i].pop());break}
  }
  return {...val,titles:unique.slice(0,6),phrases:unique.slice(6)}
 }
@@ -277,8 +292,8 @@ async function keywordTitles(h,id,exclude){
  }
  const read=reader(h,''),seen=new Set();
  const enough=()=>new Set(usable([...choices.values()]).map(t=>t.title)).size>=6;
- let cursor='',count=100;const diag=[];
- for(let page=0;page<3&&!enough()&&pauseUntil<=Date.now();page++){
+ let cursor='',count=100;const diag=[],started=Date.now();
+ for(let page=0;page<10&&Date.now()-started<11500&&pauseUntil<=Date.now();page++){
   const path='/statuses?count='+count+'&with_replies=1'+(cursor?'&cursor='+encodeURIComponent(cursor):'');
   const feed=await read(path,false,false,5200);
   diag.push([feed.http??feed.code,feed.results?.length,Object.keys(feed).slice(0,6)]);
@@ -293,7 +308,7 @@ async function keywordTitles(h,id,exclude){
   if(typeof next!=='string'||!next||seen.has(next)||next.length>4096)break;
   seen.add(next);cursor=next
  }
- if(!enough()){
+ if(!enough()&&pauseUntil<=Date.now()&&Date.now()-started<12000){
   const hits=await searchPage('from:'+h,1);
   const same=(hits||[]).filter(e=>String(e?.screenName??e?.user?.screenName).toLowerCase()===h);
   diag.push([hits?.length,same.length,publicRows(same).length,same.filter(e=>hasKeyword(e,'')).length,same.filter(e=>String(e.user?.id??e.userId)===id).length,Object.keys(same[0]||{}).slice(0,35)]);
@@ -318,22 +333,18 @@ async function backgroundTitles(h,id){
  const key=h+'|'+id,old=titleCache.get(key);
  if(old?.exp>Date.now())return dealTitles({},old.choices);
  const author={screen_name:h,id},choices=new Map(),read=reader(h,'');
- let cursor='',pages=0;
- for(let page=0;page<2;page++){
-   let feed;
-   for(let attempt=0;attempt<2;attempt++){
-     if(pauseUntil>Date.now())break;
-     feed=await read(timelinePath(cursor),false,false,7000);
-     if(restricted(feed)||[401,403,404,429].includes(feed.http??feed.code))break;
-     if(feed.results?.length||attempt||feed.http===400)break;
-     await new Promise(resolve=>setTimeout(resolve,700))
-   }
-   if(!feed||restricted(feed)||!Array.isArray(feed.results)||!feed.results.length)break;
-   pages++;
-   collectTitles(author,feed.results.slice(0,titleLimit),choices);
-   if(new Set([...choices.values()].map(t=>t.title)).size>=6)break;
-   cursor=feed.cursor?.bottom??feed.cursor;
-   if(typeof cursor!=='string'||!cursor||cursor.length>4096)break
+ let cursor='',pages=0,count=20,total=0,retries=0
+ const seen=new Set(),start=Date.now()
+ while(total<1000&&pages<12&&Date.now()-start<14500&&pauseUntil<=Date.now()){
+   const feed=await read('/statuses?count='+Math.min(count,1000-total)+'&with_replies=1'+(cursor?'&cursor='+encodeURIComponent(cursor):''),false,false,4200)
+   if(restricted(feed)||[401,403].includes(feed.http??feed.code))return {titles:[],phrases:[]}
+   if(!feed.results?.length){if(!pages&&feed.http===0&&retries++===0)continue;if(count>20&&feed.http===400){count=20;continue}break}
+   const rows=feed.results.slice(0,1000-total)
+   collectTitles(author,rows,choices);total+=rows.length;pages++
+   const next=feed.cursor?.bottom??feed.cursor
+   if(!next||typeof next!=='string'||seen.has(next)||next.length>4096)break
+   if(total>=300&&(Date.now()-start>5500||rows.length<40))break
+   seen.add(next);cursor=next;count=100
  }
  const list=[...choices.values()],result=dealTitles({},list);
  if(result.titles.length===6){

@@ -96,7 +96,7 @@ async function poolFetch(c,p,goal,blocked,history,ctx,warm=false){
 }
 function issue(raw,cat,t){
  const seed=crypto.getRandomValues(new Uint32Array(1))[0],s=card(raw,t).seeds.map((n,i)=>n+statMix(seed+i));
- return {...raw,cat,day:t,cid:xID(),unique:rareRoll(Math.random,raw),drawIds:[draftNumbers(s.slice(0,3)),draftNumbers(s.slice(3))]}
+ return {...raw,cat,day:t,rolledGrade:rollGrade(),cid:xID(),unique:rareRoll(Math.random,raw),drawIds:[draftNumbers(s.slice(0,3)),draftNumbers(s.slice(3))]}
 }
 function verified(raw,lv=0,mods=[],fair=false,plan={},unit={}){
  let v=card(raw,raw.day),moveset=v.skills.flatMap((a,i)=>[a,v.pass[i]]).map((a,i)=>[mods[i]||a.id,!mods[i]?raw.titles?.[i]?.title||a.name:'']);
@@ -391,31 +391,7 @@ async function community({p,a,owner,now,day,wk,db,q,one,all,run,w,blocked,env,se
   await db.batch([fightSave('draft',day,owner,match,mid),q("INSERT INTO xboard VALUES('draft',?,?,?,?,?,?) ON CONFLICT(mode,epoch,owner) DO UPDATE SET played=played+1,score=score+excluded.score,stamp=excluded.stamp",day,owner,win,1,JSON.stringify(line),now)]);
   return {...match,prize:await claim(mid,1+win)}
  }
- if(a==='week'||a==='enroll'||a==='weekFight'){
-  const epoch=a==='week'?wk-min(52,max(0,Number(p.past)||0)):wk;
-  if(a==='enroll'){
-   const cards=await getTeam(p.ids,'week');
-   await run("INSERT INTO xboard VALUES('week',?,?,0,0,?,?) ON CONFLICT(mode,epoch,owner) DO UPDATE SET squad=excluded.squad",wk,owner,JSON.stringify(cards),now);
-   return {prize:await claim('join'+wk,3)}
-  }
-  const me=await readBoard('week',epoch);
-  if(a==='week'){
-   const past=epoch<wk;
-   const other=me&&!past?await one("SELECT substr(owner,1,10) AS player FROM xboard b WHERE mode='week' AND epoch=? AND owner<>? AND NOT EXISTS(SELECT 1 FROM xmatch WHERE mode='week' AND epoch=? AND host=b.owner AND guest=?) ORDER BY ABS(b.score-?),b.stamp LIMIT 1",wk,owner,wk,owner,me.score):null;
-   const rank=me?(await one("SELECT 1+COUNT(*) AS n FROM xboard WHERE mode='week' AND epoch=? AND (score>? OR (score=? AND stamp<?))",epoch,me.score,me.score,me.stamp)).n:0;
-   const prize=me&&me.played&&past&&epoch===wk-1?await claim('rank'+epoch,rank<=3?30:rank<=10?15:5):null;
-   return {epoch,wk,rank,prize,score:me?.score,team:me?JSON.parse(me.squad).map(v=>blocked.has(v.handle.toLowerCase())?'非表示':v.name):[],other,board:await board('week',epoch)}
-  }
-  requireX(me&&typeof p.target==='string');
-  const target=await one("SELECT * FROM xboard WHERE mode='week' AND epoch=? AND substr(owner,1,10)=? AND owner<>?",wk,p.target,owner);
-  requireX(target,'対戦相手がいません');
-  const mid='w'+wk+'-'+owner+'-'+target.owner;
-  requireX(!await one('SELECT id FROM xmatch WHERE id=?',mid),'この相手との対戦は今週終了しています');
-  const cards=JSON.parse(me.squad).concat(JSON.parse(target.squad));requireX(visibleX(cards,blocked));
-  const match=duelX(cards,statMix(wk^xHash(mid)));
-  await db.batch([fightSave('week',wk,target.owner,match,mid),q("UPDATE xboard SET score=score+?,played=played+1,stamp=? WHERE epoch=? AND owner=? AND mode='week'",[3,0,1][match.result],now,wk,owner)]);
-  return match
- }
+ if(['arena','week','enroll','weekFight'].includes(a))return arenaGames({p,a,owner,now,day,wk,db,q,one,all,run,w,blocked,getTeam,claim,board,readBoard});
  if(a==='show'){
   requireX(Number.isInteger(p.category)&&xCategories[p.category]);
   const cards=await getTeam(p.ids,'normal',p.ids?.length===1);

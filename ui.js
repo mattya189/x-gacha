@@ -547,6 +547,7 @@ async function resolveDraw(n,id,sample,seq,group,deadline){
  for(const raw of list){
   const author=account(raw),first=!owned().some(v=>account(v)===author);
   const {fixed,limit,tickets,edit,loot,unique, ...base}=raw;
+  base.rolledGrade=rollGrade();
   const special=!id&&!sample?rareRoll():0;
   if(special)base.unique=special;
   const when=Date.now(),sums=card(base,when).seeds;
@@ -651,11 +652,11 @@ function formation(list,edit=false){
  return '<div class="formation">'+[0,2].map(i=>'<div class="rank"><h3>'+ico(i?'down':'up')+(i?'後衛':'前衛')+'</h3>'+[i,i+1].map(k=>slot(list[k],k,edit)).join('')+'</div>').join('')+'</div>'
 }
 function team(){
- return title('編成 <small>'+data.team.length+' / 4</small>',justRemoved?btn('undoDrop','元に戻す','sub'):btn('battle',ico('battle')+'バトルへ','action yellow'))+
+ return title('編成 <small>'+data.team.length+'/4 ・ コスト '+costOf(teamCards())+'</small>',justRemoved?btn('undoDrop','元に戻す','sub'):btn('battle',ico('battle')+'バトルへ','action yellow'))+
  formation(teamCards(),true)+'<div class="teamLinks">'+btn('xShare:team','共有','sub')+btn('plans','作戦・おまかせ編成','sub')+'<small>'+esc(labels(teamCards()).join(' ・ ')||'連携を探す')+'</small></div>'+'<div class="benchhead"><h3>'+(focusSlot<0?'入れ替える枠を選択':pos(focusSlot)+' と交代する相手を選択')+'</h3>'+sortField()+'</div>'+
  '<div class="bench scroll">'+(sorted().map(u=>{
  const i=data.team.indexOf(cardId(u));
- return '<div class="reserve">'+btn('swap:'+cardId(u),'<span>'+(i<0?'控え':pos(i))+'</span><b>'+esc(u.name)+' <small class="serial">#'+u.serial+'</small></b><small>HP '+u.hp+'　攻 '+u.atk+'　防 '+u.def+'</small>',i<0?'':'deployed')+actionIcon('info:'+cardId(u),'詳細　'+esc(u.name),'info')+'</div>'
+ return '<div class="reserve">'+btn('swap:'+cardId(u),'<span>'+(i<0?'控え':pos(i))+'</span><b>'+esc(u.name)+' <small class="serial">#'+u.serial+'</small></b><small>'+grades[u.rarity]+'  C'+(u.rarity+1)+'　HP '+u.hp+'　攻 '+u.atk+'</small>',i<0?'':'deployed')+actionIcon('info:'+cardId(u),'詳細　'+esc(u.name),'info')+'</div>'
  }).join('')||btn('home','ガチャで入手','action blue'))+'</div>'
 }
 function swap(h){
@@ -704,7 +705,7 @@ function info(u){
  (passive?'':'<div class="skillmeta">MP '+a.cost+' ・ CT '+a.ct+'手'+(mine?'<label>優先度<select aria-label="スキル'+(i+1)+'の優先度" data-user="'+h+'" data-priority="'+i+'">'+[0,1,2,3].map(n=>'<option value="'+n+'" '+(n===priority(u,i)?'selected':'')+'>'+['使わない','低','標準','高'][n]+'</option>').join('')+'</select></label>':'')+'</div>')+
  '<div class="tags">'+powerText(a)+'</div><details><summary>効果と相性</summary><span>'+esc(a.desc)+'</span><small>'+compatibility(a)+'</small></details></div>').join('')+'</section>';
  dialog('カード詳細','<div class="profile">'+avatar(u)+'<div><h2>'+esc(u.name)+'</h2><a href="https://x.com/'+esc(u.handle)+'" target="_blank" rel="noopener noreferrer">@'+esc(u.handle)+'</a></div><b style="color:'+colors[u.rarity]+'">'+(u.storyEnemy?'敵':u.partial?'仮':grades[u.rarity])+(u.serial?' <small>#'+u.serial+'</small>':'')+'</b></div>'+
- rareBox(u)+xCardPanel(u,mine)+'<div class="roleLine">'+roleText(u)+'　'+(frontFit(u)?'前衛向き':'後衛向き')+'</div>'+
+ (mine?'<p>コスト '+(u.rarity+1)+(validGrade(u.rolledGrade)?'　レア度補正 ＋'+5*u.rarity+'% ・ 会心と抵抗 ＋'+u.rarity:'　旧カード')+'</p>':'')+rareBox(u)+xCardPanel(u,mine)+'<div class="roleLine">'+roleText(u)+'　'+(frontFit(u)?'前衛向き':'後衛向き')+'</div>'+
  '<div class="metrics">'+['hp','atk','def','int','spd'].map((k,i)=>'<div>'+['HP','攻撃','防御','知力','速さ'][i]+' <b>'+u[k]+'</b></div>').join('')+'</div>'+
  (mine?'<div class="growNav">'+btn('grow:'+h,'◆ 育成　'+levelOf(u)+'凸　›','action yellow')+btn('moves:'+h,'技の移動　'+data.vault.length,'sub')+'</div><div class="row manage">'+btn('replace:'+h,data.team.includes(h)?'編成を確認':'編成に入れる','action blue')+btn('trash:'+h,ico('trash')+'捨てる','danger')+'</div>':'')+
  (mine&&u.pendingTitles?'<small data-naming="'+h+'">投稿・返信から技名を取得中…</small>':'')+
@@ -713,8 +714,8 @@ function info(u){
 }
 function source(u){if(u.towerEnemy)return '公開投稿から抽選。技と速さはIDや投稿の反応をもとに決定し、能力は階数に応じて調整。';if(u.storyEnemy)return '公開名簿をもとにしたストーリー専用の敵。技はユーザー名（@ID）から算出して固定。能力はステージに応じたゲーム内の値です。';if(u.partial)return 'Yahoo!リアルタイム検索で投稿者を確認。プロフィール未取得のため共通の基礎値を使用。技はアカウントIDの下9桁を3桁ずつ分けた値（IDがなければユーザー名からの計算値）と投稿への反応数から仮決定。入手時の値を保持しています。';return (u.live?'FxTwitterで取得した公開値':'TwStalker掲載の公開値を丸めた参考データ。開設日は月初で計算')+'。'+(u.n?'反応率は確認できた投稿'+u.n+'件の返信・リポスト・いいねの合計を表示数で割った概算。':'反応率不明のため知力はFF比と基礎値から計算。')+(u.posts==null?' 総投稿数が不明のため、メディア投稿頻度・フォロー数・フォロワー数・経過日数とID補正で速さを算出（基礎値'+u.profileSpeed+'）。技の抽選には投稿数を加算しません。':'')+(u.m==null?' メディア数は不明。防御は共通の基礎値87、技の抽選では加算なし。':'')}
 function rates(){
- dialog('提供割合','<p>1枚につき専用枠を1回抽選。通常は98.74%。ID検索は従来どおり専用枠なし。</p>'+formsX.slice(1).map((f,i)=>'<div class="rankline">'+f[0]+'　'+f[2]+'種類 <b>'+f[3].toFixed(2)+'%</b>'+btn('xDemo:'+(i+1),'演出','sub')+'</div>').join('')+
- '<p>無料権は最大10回。1分で1回回復。コインは1枚1 X、ID検索は5 X。取得失敗時の消費なし。</p><details><summary>抽選対象・レア度</summary><p>全国は全公開投稿のうち検索で取得できた候補が対象。最大200件から直近100人を避けて抽選。指定リストと身内は重複あり。キーワードは最大100件。カテゴリは選定リストと公開情報で分類し、網羅性や本人性は保証しません。</p><p>R以上はフォロワー300、1,000、5,000、25,000、100,000人で変化。通常技の抽選配分</p>'+bands.map((n,i)=>'<p>'+grades[i]+'　#'+((bands[i-1]||0)+1)+'〜'+n+'　'+odds[i]/100+'%</p>').join('')+'</details>'+btn('xDex:4','専用能力図鑑','sub'))
+ dialog('提供割合','<h3>カードのレア度</h3><p>どのアカウントも同じ確率。1枚ずつ抽選し、特殊個体とは別に決まります。</p>'+grades.map((g,i)=>'<div class="rankline"><b style="color:'+colors[i]+'">'+g+'</b> コスト '+(i+1)+'　能力 ＋'+i*5+'%<b>'+gradeWeights[i]/100+'%</b></div>').join('')+'<p>新規カードのHP・攻撃・防御・知力・速度・支援に適用。会心と抵抗は1段階につき＋1。以前のカードは入手時のまま。</p><h3>特殊個体</h3><p>1枚につき専用枠を1回抽選。通常は98.74%。ID検索は従来どおり専用枠なし。</p>'+formsX.slice(1).map((f,i)=>'<div class="rankline">'+f[0]+'　'+f[2]+'種類 <b>'+f[3].toFixed(2)+'%</b>'+btn('xDemo:'+(i+1),'演出','sub')+'</div>').join('')+
+ '<p>無料権は最大10回。1分で1回回復。コインは1枚1 X、ID検索は5 X。取得失敗時の消費なし。</p><details><summary>抽選対象・レア度</summary><p>全国は全公開投稿のうち検索で取得できた候補が対象。最大200件から直近100人を避けて抽選。指定リストと身内は重複あり。キーワードは最大100件。カテゴリは選定リストと公開情報で分類し、網羅性や本人性は保証しません。</p><p>通常技の抽選配分</p>'+bands.map((n,i)=>'<p>'+grades[i]+'　#'+((bands[i-1]||0)+1)+'〜'+n+'　'+odds[i]/100+'%</p>').join('')+'</details>'+btn('xDex:4','専用能力図鑑','sub'))
 }
 function parseHandle(value){
  const input=value.normalize('NFKC').replace(/[\u200b-\u200f\ufeff]/g,'').trim();
@@ -765,7 +766,7 @@ const dayRule=()=>dateKey()%gameRules.length;
 const powerText=a=>(a.exclusive?'':'<em class="tier" style="color:'+colors[a.rank]+'">'+grades[a.rank]+'</em> ')+a.tags.map(x=>'<i class="tag">'+esc(x)+'</i>').join(' ');
 const roleText=u=>rolesOf(u).join(' / ');
 const frontFit=u=>rolesOf(u).some(x=>['タンク','反撃'].includes(x))||u.def>u.int*1.2;
-const costOf=team=>team.reduce((s,u)=>s+u.rarity+1,0);
+const costOf=arenaCost;
 const ruleOK=(v,i)=>i===1?v.rarity<2:i===9?v.f<1000:i===39?!rareId(v):true;
 const selectBox=(id,list,value)=>'<select aria-label="'+id+'" id="'+id+'">'+list.map((v,i)=>'<option value="'+i+'" '+(value===i?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select>';
 function labels(team){
@@ -775,14 +776,18 @@ function labels(team){
  for(let i=0;i<2&&i<team.length;i++){const link=linkName(pair[i],pair[i+2]);if(link)set.add(link)}
  return [...set]
 }
-function autoTeam(type,silent=false){
+function autoTeam(type,silent=false,roster=owned()){
  const enemyMix=typeof storyCast!=='undefined'&&data.story<500?storyTeam(storyCast,data.story+1):[];
- const candidates=owned().filter(v=>type!==4||ruleOK(v,dayRule())),chosen=[];
+ const candidates=roster.filter(v=>type!==4||ruleOK(v,dayRule())),chosen=[];
  for(let i=0;i<4;i++){
   let best,value=-1;
+  const cheapest=type===5?uniqueAuthors(candidates.filter(v=>!chosen.some(t=>key(t)===key(v))).sort((a,b)=>a.rarity-b.rarity)).slice(0,4-i):[];
   for(const c of candidates){
    if(chosen.some(v=>key(v)===key(c)))continue;
-   if(type===5&&costOf(chosen)+c.rarity+1+3-i>12)continue;
+   if(type===5){
+    const reserve=cheapest.filter(t=>key(t)!==key(c)).slice(0,3-i);
+    if(reserve.length<3-i||costOf(chosen)+c.rarity+1+costOf(reserve)>12)continue
+   }
    const tags=rolesOf(c);
    const benefit=labels(chosen.concat(c)).length;
 
@@ -795,13 +800,13 @@ function autoTeam(type,silent=false){
   if(best)chosen.push(best)
  }
  if(!chosen.length||type>=4&&chosen.length<4){toast('条件に合うメンバーが足りません');return}
- data.team=chosen.map(cardId);opp=[];if(silent)return;save();go('team');toast('編成を変更しました')
+ data.team=chosen.map(cardId);opp=[];if(silent)return true;save();go('team');toast('編成を変更しました')
 }
 function planPanel(){
  const team=teamCards(),links=labels(team);
  const partial=team.flatMap(c=>c.skills).find(a=>a.type===7&&!team.some(u=>u.skills.some(t=>t.type===8&&t.element===a.element)));
  if(partial)links.push(burstList[partial.element]+'があれば連携')
- dialog('作戦室','<p>編成コスト '+costOf(team)+' ／ 制限リーグは12まで</p><div class="choices">'+['おまかせ','火力重視','耐久重視','連携重視','日替わり用','コスト12'].map((s,i)=>btn('auto:'+i,s,'sub')).join('')+'</div>'+
+ dialog('作戦室','<p>編成コスト '+costOf(team)+' ／ Xアリーナは12まで</p><div class="choices">'+['おまかせ','火力重視','耐久重視','連携重視','日替わり用','コスト12'].map((s,i)=>btn('auto:'+i,s,'sub')).join('')+'</div>'+
  '<h3>相互フォロー・コンボ</h3><p>'+esc(links.join('　')||'付与と爆発を同じ状態でそろえよう')+'</p>'+
  '<div class="setting"><label>作戦'+selectBox('strategy',plans,data.strategy||0)+'</label><label>バズ技'+selectBox('ultimate',supers,data.ultimate||0)+'</label><label>発動'+selectBox('timing',timings,data.timing||0)+'</label></div>'+
  '<p>ゲージ100で自動発動。変更は自動保存。</p><details><summary>必殺技の効果</summary>'+supers.map((s,i)=>'<p>'+s+'　'+['敵全体に70＋炎上','全員の行動ゲージ＋460','3手の攻撃強化と追撃','倒れた1人をHP55%で蘇生','全員に防壁210','敵全員の強化解除と攻防低下','敵の状態異常を拡散','全員のCTを解消しMP全回復'][i]+'</p>').join('')+'</details><h3>行動条件を編集</h3>'+team.map(v=>btn('ai:'+v.uid,esc(v.name)+'　'+roleText(v),'planrow')).join('')+btn('close','完了','action blue'))
@@ -822,8 +827,8 @@ function battleHub(){
  menuCard('tower','連勝の塔','第 '+(data.run?.floor||1)+' 階　最高 '+data.best+' 連勝','up')+
  menuCard('summit','全国ランキング','連勝の塔　TOP 50','trophy')+menuCard('boss','今日のトレンドボス',data.bossWin===dateKey()?'本日撃破済み':'初回撃破 ＋15 X','trophy')+
  menuCard('duel','フリーバトル',link.join(' ・ ')||'4 vs 4　CPU対戦','battle')+
- menuCard('xDraft','デイリードラフト','本日の12枚から4人を選択','cards')+menuCard('xWeek','週間ガチャ大会','月曜更新 ・ 今週の4枚','trophy')+menuCard('xFriends','フレンド対戦','挑戦状と対戦記録','team')+menuCard('daily','本日の最強編成',gameRules[dayRule()],'swap')+
- menuCard('ladder:0','アリーナ','ランキング・友達と模擬戦','team')+
+ menuCard('xDraft','デイリードラフト','本日の12枚から4人を選択','cards')+menuCard('xArena','Xアリーナ','通常・週間大会　各20戦','trophy')+menuCard('xFriends','フレンド対戦','挑戦状と対戦記録','team')+menuCard('daily','本日の最強編成',gameRules[dayRule()],'swap')+
+
  menuCard('replay','リプレイ',data.replay?'前回のアリーナ戦':'対戦後に記録','play')+'</div>'+
  '<p class="hint">初めてなら「作戦室」でおまかせ編成</p></div>'
 }
@@ -1135,35 +1140,87 @@ function battleBoss(){
  startMode('boss',[makeBoss(s.person,s.id,s.titles)],{boss:true,rule:s.rule})
 }
 const ladderNames=['新規アカウント','常連','人気者','インフルエンサー','バズ職人','トレンド入り','トレンド1位','レジェンド'];
-let league=0,ladderRequest=0;
+
 function packTeam(){
  return teamCards().map(v=>compactArena({...v,strategy:data.strategy||0,ultimate:data.ultimate||0,timing:data.timing||0,moveset:slotList(v).map(a=>[a.id,a.name])}))
 }
-async function ladder(action='list',target=''){
- const ticket=++ladderRequest;
- const payload={action,target,token:playerToken(),league};
- if(action==='register')payload.team=packTeam();
- dialog('アリーナ','<p id="ladderWait">リーグに接続中…</p>');
+let regularX,arenaRequest=0;
+function arenaHeader(week){
+ return '<div class="xaTabs">'+[false,true].map(w=>btn(w?'xWeek':'xArena',w?'週間ガチャ大会':'通常部門',week===w?'chosen':'',week===w)).join('')+'</div>'
+}
+function arenaMeter(q){
+ const left=max(0,arenaFree-q.used),added=max(0,q.used-arenaFree);
+ return '<section class="xaMeter"><div><span>無料戦 <b>'+left+' / '+arenaFree+'</b></span><span>追加可能 <b>'+(arenaExtras-added)+' / '+arenaExtras+'</b></span></div>'+
+ '<progress max="'+arenaFree+'" value="'+left+'"></progress><small>各部門とも毎日0時更新（日本時間）<br>無料戦の後は1戦 '+arenaPrice+' X ・ 利用可能 '+min(data.coins,q.credit)+' X</small></section>'+
+ (data.pendingArena?xRow(xb('xArenaResume','前回の対戦を確認する')):'')
+}
+function arenaEligible(week){
+ return owned().filter(u=>xCertified([u])&&(!week||xWeek(u.day)===weekX.wk))
+}
+function arenaLine(week){
+ const team=teamCards(),eligible=arenaEligible(week),cost=costOf(team);
+ const error=team.length!==4?'4枚を選んでね':!team.every(u=>eligible.includes(u))?(week?'今週引いた登録済みカードのみ':'サーバー登録済みのカードのみ'):cost>12?'コスト超過':'';
+ return '<div class="xaLine"><b>現在の編成　'+cost+' / 12</b><small>'+team.map(v=>grades[v.rarity]).join(' ・ ')+'</small>'+
+ '<p>対象 '+eligible.length+'枚　'+(error||team.map(v=>esc(v.name)).join(' / '))+'</p>'+
+ xRow(xb('xArenaAuto:'+(week?1:0),'おまかせ',eligible.length<4),xb('team','手動編成'),xb(week?'xEnroll':'register','登録',!!error))+'</div>'
+}
+const canAttack=q=>q.used<arenaFree+arenaExtras&&!data.pendingArena;
+async function arenaPanel(week=false,past=0,action='list'){
+ const ticket=++arenaRequest;
+ dialog('Xアリーナ','<p id="arenaWait">対戦情報を確認中…</p>');
  try{
-  const res=await fetch('/api/arena',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(18000)});
-  const obj=await res.json();
-  if(!res.ok)throw Error(obj.error||'対戦データを確認できませんでした');
-  if(ticket!==ladderRequest||!modal.open||!$('#ladderWait'))return;
-  if(obj.cards){
-    data.replay=obj;save();return launch(obj.cards.map(arenaCard),{mode:'arena',seed:obj.seed,delta:obj.delta})
-  }
-  const {board,me,season,reward,player}=obj;
+  const v=week?await apiX('week',{past}):await apiX('arena',{action,...(action==='register'?{ids:onlineIds()}:{})});
+  if(ticket!==arenaRequest||!modal.open||!$('#arenaWait'))return;
+  if(week){weekX=v;return weekMenu(past)}
+  regularX=v;
+  const {board,me,season,reward,player,claimLeague,quota}=v;
   let paid=0;
-  if(reward&&data['claimed'+league]!==season){data.shards+=reward;paid=reward;data['claimed'+league]=season;save()}
+  if(reward&&data['claimed'+claimLeague]!==season){data.shards+=reward;paid=reward;data['claimed'+claimLeague]=season;save()}
   const name=n=>ladderNames[min(7,max(0,Math.floor((n-1000)/75)))];
-  dialog('アリーナ','<div class="row">'+[0,1].map(i=>btn('ladder:'+i,i?'コスト12':'無制限',league===i?'action blue':'sub')).join('')+'</div>'+
-    '<p>友達コード　<b>'+player+'</b></p>'+(paid?'<p>前週報酬 ◆ '+paid+'</p>':'')+
-    (me?'<h3>'+name(me.rating)+'　'+me.rating+' pt</h3><p>'+me.team.map(h=>'@'+esc(h)).join('　')+'</p>':'<p>4枚の防衛編成を登録して参戦。登録したチームで攻撃します。</p>')+
-    '<div class="row">'+btn('register',me?'編成を更新':'防衛登録','action yellow')+(me?btn('removeCheck','登録解除','sub'):'')+'</div>'+
-    '<p>月曜0時に更新。前週に対戦していれば次週の訪問時にレートに応じて欠片を獲得。模擬戦はレート対象外。</p>'+
-    (me?'<div class="row"><input id="friendCode" maxlength="12" placeholder="友達コード">'+btn('friendly','模擬戦','sub')+'</div>':'')+
-    '<h3>ランキング</h3>'+board.map((v,i)=>'<div class="rankLine"><span>'+(i+1)+'　'+v.player+(v.player===player?'（自分）':'')+'<small>'+name(v.rating)+'　'+v.rating+' pt</small></span>'+(me&&v.player!==player?btn('match:'+v.player,'対戦','sub'):'')+'</div>').join('')+(!board.length?'<p>まだ登録者がいません</p>':''))
- }catch(e){if(ticket===ladderRequest&&$('#ladderWait'))dialog('アリーナ','<p>'+esc(e.message)+'</p>'+btn('ladder:'+league,'リーグへ','sub'))}
+  dialog('Xアリーナ',arenaHeader(false)+arenaMeter(quota)+
+   '<h3>通常部門　'+(me?name(me.rating)+' ・ '+me.rating+' pt':'未登録')+'</h3>'+
+   (paid?'<p>前週報酬 ◆ '+paid+'</p>':'')+
+   (me?'<p>防衛編成 '+me.cost+'/12　'+(me.ready?me.team.map(h=>'@'+esc(h)).join('　'):'条件外です。再登録してね。')+'</p>':'<p>獲得週を問わず4枚。登録した防衛編成で攻撃します。</p>')+
+   arenaLine(false)+'<details><summary>友達と模擬戦・部門ルール</summary><p>友達コード　<b>'+player+'</b></p>'+
+   (me?.ready?'<input id="friendCode" class="xInput" maxlength="12" placeholder="友達コード">'+xRow(xb('xFriendly','模擬戦（回数・レート対象外）')):'')+
+   '<p>月曜0時に更新。前週の対戦者にはレートに応じて欠片を付与。防衛は残り回数に影響しません。</p>'+
+   (me?xb('removeCheck','登録解除'):'')+'</details>'+
+   xRow(xb('xHistory','対戦記録'),xb('replay','直近の再生',!data.replay))+
+   '<h3>全国ランキング</h3>'+board.map((r,i)=>'<div class="rankLine"><span>'+(i+1)+'　'+r.player+(r.player===player?'（自分）':'')+'<small>'+name(r.rating)+'　'+r.rating+' pt</small></span>'+(me?.ready&&r.player!==player?xb('xRankFight:'+r.player,quota.price?'追加戦':'対戦',!canAttack(quota)):'')+'</div>').join('')+(!board.length?'<p>まだ登録者がいません</p>':''))
+ }catch(e){
+  if(ticket===arenaRequest&&$('#arenaWait'))dialog('Xアリーナ','<p>'+esc(e.message)+'</p>'+xRow(xb('xArena','通常部門'),xb('xWeek','週間ガチャ大会')))
+ }
+}
+let arenaOffer;
+function startRank(week,target){
+ if(data.pendingArena)return resumeRank();
+ const q=(week?weekX:regularX).quota;
+ if(!canAttack(q))return toast('本日分は終了しました');
+ arenaOffer={week,target,day:q.day,slot:q.used+1,op:crypto.randomUUID().replaceAll('-',''),buy:!!q.price};
+ if(q.price)return dialog('追加戦を購入','<p>'+(week?'週間ガチャ大会':'通常部門')+'　追加 '+(q.used-arenaFree+1)+' / '+arenaExtras+'戦目</p><p>'+q.price+' Xコインを使って対戦しますか？<br>利用可能 '+min(q.credit,data.coins)+' X</p>'+xRow(xb(week?'xWeek':'xArena','戻る'),xb('xArenaBuy','購入して対戦',min(data.coins,q.credit)<q.price)));
+ return commitRank()
+}
+function commitRank(){
+ if(!arenaOffer||data.pendingArena)return;
+ data.pendingArena=arenaOffer;arenaOffer=null;
+ if(!save()){delete data.pendingArena;return}
+ return resumeRank()
+}
+async function resumeRank(){
+ const p=data.pendingArena;if(!p)return;
+ dialog('Xアリーナ','<p>対戦結果を確認中…</p>');
+ try{
+  const m=await apiX(p.week?'weekFight':'arena',{...p,action:'match'});
+  if(m.op!==p.op)throw Error('結果の確認が必要です');
+  data.coins=max(0,data.coins-m.price);delete data.pendingArena;
+  if(!p.week)data.replay=m;
+  save();
+  if(p.week)return watchX(m,'week');
+  launch(m.cards.map(arenaCard),{mode:'arena',seed:m.seed,delta:m.delta})
+ }catch(e){
+  if(e.status<500){delete data.pendingArena;save()}
+  dialog('Xアリーナ','<p>'+esc(e.message)+'</p>'+xRow(xb(p.week?'xWeek':'xArena','部門に戻る'),data.pendingArena?xb('xArenaResume','同じ対戦を確認'):''))
+ }
 }
 function replayMatch(){
  if(!data.replay)return toast('アリーナで対戦すると記録されます');
@@ -1200,15 +1257,13 @@ function extraAction(k,p){
  }
  case 'report':return report(battle);
  case 'rematch':return rematch();
- case 'ladder':league=+p;return ladder();
+ case 'ladder':return arenaPanel();
  case 'register':
-   if(data.team.length!==4||league&&costOf(teamCards())>12)return dialog('編成を確認','<p>4枚必要です。制限リーグは合計12まで。</p>'+btn('auto:5','コスト12編成','sub'));
+   if(data.team.length!==4||costOf(teamCards())>12)return dialog('編成を確認','<p>4枚必要です。Xアリーナは合計12まで。</p>'+btn('auto:5','コスト12編成','sub'));
    return dialog('防衛編成を公開する？','<p>選択した4枚の公開アカウント名・アイコン・ステータス・技名と作戦を対戦用に送信します。友達コードとレートはランキングに載ります。</p><p>'+teamCards().map(v=>esc(v.name)).join(' ／ ')+'</p>'+btn('registerOK','この4枚で登録','action yellow'));
- case 'registerOK':return ladder('register');
- case 'removeCheck':return dialog('登録を解除する？','<p>このリーグの成績と前週分も削除します。手持ちは残ります。</p>'+btn('removeOK','登録を解除','danger'));
- case 'removeOK':return ladder('remove');
- case 'friendly':return ladder('friendly',$('#friendCode').value.trim().toLowerCase());
- case 'match':return ladder('match',p);
+ case 'registerOK':return arenaPanel(false,0,'register');
+ case 'removeCheck':return dialog('登録を解除する？','<p>通常部門の成績と前週分も削除します。本日の対戦回数は戻りません。手持ちは残ります。</p>'+btn('removeOK','登録を解除','danger'));
+ case 'removeOK':return arenaPanel(false,0,'remove');
  case 'replay':return replayMatch();
  default:return false
  }
@@ -1292,7 +1347,7 @@ function act(code){
  if(saveLocked&& !['xBackup','close'].includes(k))return toast('保存保護中。ページを再読み込みしてね');
  if(!loading&&Object.hasOwn(xActions,k)){
   if(xLock)return;
-  const locked=['xPublish','xChallenge','xDraftFight','xWeekFight','xEnroll','xAccept','xCreateRoom','xJoin'].includes(k);
+  const locked=['xPublish','xChallenge','xDraftFight','xWeekFight','xArenaBuy','xRankFight','xArenaResume','xFriendly','xEnroll','xAccept','xCreateRoom','xJoin'].includes(k);
   if(locked)xLock=true;
   return Promise.resolve().then(()=>xActions[k](p,code)).catch(e=>toast(e.message)).finally(()=>{if(locked)xLock=false})
  }
@@ -1374,6 +1429,7 @@ function act(code){
    clearTimeout(b.timer);battle=null;opp=[];
    if(b.opt.mode==='rareTrial'){go('home');book(bookTab);return}
    if(b.opt.source==='draft'){go('battle');return act('xDraft')}
+   if(b.opt.mode==='arena'||b.opt.source==='arena'){go('battle');return act('xArena')}
    if(b.opt.source==='week'){go('battle');return act('xWeek')}
    if(b.opt.source==='friend'){go('battle');return act('xFriends')}
    go('battle');return
@@ -1446,7 +1502,7 @@ function revealDraw(preview,choice){
 }
 
 async function apiX(a,props={},ms=28000){
- if(props.ids&&['challenge','acceptFight','show','enroll','storyClaim'].includes(a)){
+ if(props.ids&&['challenge','acceptFight','show','enroll','arena','storyClaim'].includes(a)){
   props.plan={strategy:data.strategy,ultimate:data.ultimate,timing:data.timing,units:props.ids.map(id=>{const u=owned().find(v=>v.cid===id);return {priorities:u?.priorities,rulesAI:u?.rulesAI}})}
  }
  const res=await fetch('/api/x',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...props,a,token:playerToken()}),signal:AbortSignal.timeout(ms)});
@@ -1606,7 +1662,7 @@ Object.assign(xActions,{
  xCat:p=>xPick(+p),
  xListSave:p=>{const ids=[...new Set($('#handles').value.trim().split(/[\s,、]+/).map(h=>h.replace(/^@/,'').toLowerCase()))];if(ids.length<2||ids.length>500||!ids.every(xHandle))return toast('正しい公開IDを2〜500人分入力してね');data.lists[p]=ids;delete data.networks[p];data.cat=+p;save();go('home')},
  xPay:()=>dialog('無料ガチャ権 '+tickets()+' / 10','<p>1分ごとに1回、最大10回。Xコインなら待ち時間なし。</p><p>旧セーブ由来など、サーバーで確認できないコインで引いたカードは、挑戦状・週間大会・展示には使えません。</p>'+xRow(xb('xPaid:1','単発 1 X',!data.coins),xb('xPaid:10','10連 10 X',data.coins<10))),
- xMore:()=>dialog('その他',(data.badge?'<div class="xNote">称号　'+esc(data.badge)+'</div>':'')+xList([['battle','バトル'],['xDex:0','図鑑'],['xDex:7','実績・称号'],['xGallery','展覧会'],['items','アイテム'],['xShare:team','編成を共有'],['xSettings','演出・保存'],['xGuide','遊び方'],['book:0','技を調べる']].map(([k,n])=>xb(k,n)))+'<p>Xガチャ v49 ・ 非公式ゲーム<br>能力はすべてゲーム専用。本人の知性・価値・性格とは無関係です。</p><details><summary>データの利用について</summary><p>Yahoo!リアルタイム検索とFxTwitterの公開情報を使います。入手情報は端末、対戦用の能力と抽選記録はサーバーにも保存。展示や対戦は選んだカード情報が他のプレイヤーに見えます。Xのパスワードは収集しません。削除済み投稿の検出には遅れが出ることがあります。</p></details>'),
+ xMore:()=>dialog('その他',(data.badge?'<div class="xNote">称号　'+esc(data.badge)+'</div>':'')+xList([['battle','バトル'],['xDex:0','図鑑'],['xDex:7','実績・称号'],['xGallery','展覧会'],['items','アイテム'],['xShare:team','編成を共有'],['xSettings','演出・保存'],['xGuide','遊び方'],['book:0','技を調べる']].map(([k,n])=>xb(k,n)))+'<p>Xガチャ v50 ・ 非公式ゲーム<br>能力はすべてゲーム専用。本人の知性・価値・性格とは無関係です。</p><details><summary>データの利用について</summary><p>Yahoo!リアルタイム検索とFxTwitterの公開情報を使います。入手情報は端末、対戦用の能力と抽選記録はサーバーにも保存。展示や対戦は選んだカード情報が他のプレイヤーに見えます。Xのパスワードは収集しません。削除済み投稿の検出には遅れが出ることがあります。</p></details>'),
  xGuide:()=>dialog('遊び方','<p>無料10連を引き、おすすめの4枚でストーリーへ。報酬のコインで追加抽選。余ったカードは育成素材や継承用に使えるよ。</p>'+xRow(xb('home','ガチャ'),xb('xTeach','初戦の案内'),xb('plans','作戦室'))),
  xTeach:()=>{data.guide=true;data.guideOff=false;save();if(data.team.length===4)xActions.xFirst();else go('home')},
  xSettings:()=>dialog('演出・保存',xList([['lite','演出簡略化'],['vibrate','振動'],['soft','点滅を抑える'],['sound','効果音']].map(([k,v])=>xb('xToggle:'+k,v+'　'+(data[k]?'ON':'OFF'))))+xRow(xb('xBackup','セーブを書き出す'),xb('xRestore','移行前に復元'))+(data.lastSpeedX?'<div class="xNote">直近の抽選時間'+Object.entries(data.lastSpeedX).map(([n,[ms,c]])=>'<small>'+esc(xCats[c])+' ・ '+n+'枚　'+Number(ms)+' ms</small>').join('')+'<small>結果画面の準備まで。演出と画像読込を除く。</small></div>':'')+'<p>手持ちはこのブラウザに保存。書き出しには本人確認用の秘密情報が入るので他人には渡さないでね。</p>'),
@@ -1628,7 +1684,7 @@ function xShare(kind,code){
  if(kind==='card'||kind==='move')xSharing={title:kind==='move'?'今日の必殺技':'マイカード',move:code.split(':')[3],list:[data.box[code.split(':')[2]]]};
  if(kind==='team')xSharing={title:'わたしの4人編成',list:teamCards()};
  const hostView=b?.opt?.hostView;
- if(kind==='fight')xSharing={title:({tower:'連勝の塔 '+b.opt.floor+'階',boss:'トレンドボス',story:'STAGE '+b.opt.stage,draft:'デイリードラフト',week:'週間ガチャ大会',friend:'フレンド対戦',daily:'本日の最強編成'})[b.opt.source||b.opt.mode]||'4 vs 4',record:['勝利','敗北','引き分け'][hostView&&b.result!==2?1-b.result:b.result]+' ・ '+b.step+'手',list:hostView?b.startCards.slice(4,8):b.startCards.slice(0,4)};
+ if(kind==='fight')xSharing={title:({tower:'連勝の塔 '+b.opt.floor+'階',boss:'トレンドボス',story:'STAGE '+b.opt.stage,draft:'デイリードラフト',arena:'Xアリーナ 通常部門',week:'Xアリーナ 週間ガチャ大会',friend:'フレンド対戦',daily:'本日の最強編成'})[b.opt.source||b.opt.mode]||'4 vs 4',record:['勝利','敗北','引き分け'][hostView&&b.result!==2?1-b.result:b.result]+' ・ '+b.step+'手',list:hostView?b.startCards.slice(4,8):b.startCards.slice(0,4)};
  if(kind==='dex')xSharing={title:'図鑑の記録',record:'収集 '+Object.keys(data.dex.accounts).length+'人 ・ 技 '+Object.keys(data.dex.skills).length+'/1500',list:teamCards()};
  if(kind==='tower')xSharing={title:'連勝の塔',record:'最高 '+data.best+' 連勝',list:teamCards()};
  const {title,record,list}=xSharing;
@@ -1800,14 +1856,13 @@ function draftMenu(){
  xRow(xb('xDraftFight',played>=10?'本日分終了':'第'+(played+1)+'戦へ',line.length!==4||played>=10),xb('xDraftReset','選び直す',locked),played?xb('xDraftShare','成績を共有'):'')+
  xList(pool.map((item,i)=>{const v=arenaCard(item),j=line.indexOf(i);return '<div>'+xb('xDraftPick:'+i,'<b>'+(j<0?'＋':pos(j))+' '+esc(v.name)+'</b><small>'+typesOf(v)[0]+' ／ '+v.spd+'</small>',locked||j<0&&line.length>=4)+'<details><summary>能力と技</summary><small>HP '+v.hp+' 攻 '+v.atk+' 防 '+v.def+'<br>'+slotList(v).map(a=>esc(a.name)+'　'+esc(a.desc)).join('<br>')+'</small></details></div>'}))+boardList(board))
 }
-async function weekMenu(past=0){
- weekX=await apiX('week',{past});const v=weekX;getPrize(v.prize);
- const list=teamCards(),eligible=owned().filter(u=>xCertified([u])&&xWeek(u.day)===v.wk);
- dialog('週間ガチャ大会',xRow(xb('xWeek:'+(past+1),'前の大会',past>=52),xb('xWeek:0','今週'),xb('xWeek:'+(past-1),'次の大会',!past))+
- '<div class="summit">'+new Date((v.epoch*7-3)*86400000).toISOString().slice(0,10)+' 〜<h2>'+(v.rank?v.rank+'位　'+v.score+' pt':'未登録')+'</h2>'+esc(v.team.join(' ・ '))+'</div>'+
- (past?'':('<p>今週の対象 '+eligible.length+'枚 ・ 最大2凸相当。月曜0時に更新。初参加3 X、前週の対戦者には5〜30 X。1人につき週1戦、勝ち3・引分1。</p>'+
- xRow(xb('xWeekAuto','今週の4枚を編成',uniqueAuthors(eligible).length<4),xb('xEnroll','編成を登録',list.length!==4||list.some(u=>!eligible.includes(u))))+
- (v.other?xb('xWeekFight','対戦　'+v.other.player):'<p>現在、対戦可能な相手はいません。</p>')))+
+function weekMenu(past=0){
+ const v=weekX;getPrize(v.prize);
+ dialog('Xアリーナ',arenaHeader(true)+(past?'':arenaMeter(v.quota))+
+ xRow(xb('xWeek:'+(past+1),'前の大会',past>=52),xb('xWeek:0','今週'),xb('xWeek:'+(past-1),'次の大会',!past))+
+ '<div class="summit">'+new Date((v.epoch*7-3)*86400000).toISOString().slice(0,10)+' 〜<h2>'+(v.rank?v.rank+'位　'+v.score+' pt':'未登録')+'</h2>'+esc(v.team.join(' ・ '))+(v.rank?'　'+v.cost+'/12':'')+'</div>'+
+ (past?'':('<p>今週引いた4枚 ・ 最大2凸。月曜0時更新。勝ち3点、引分1点。初参加3 X、前週の対戦者に5〜30 X。</p>'+
+ arenaLine(true)+(v.other?xRow(xb('xWeekFight',(v.quota.price?'追加戦':'対戦')+'　'+v.other.player,!canAttack(v.quota))):'<p>'+(!v.ready?'条件を満たす編成を登録してね。':v.quota.used>=arenaFree+arenaExtras?'本日分は終了しました。':'現在、対戦可能な相手はいません。')+'</p>')))+
  xRow(xb('xShareWeek','大会記録を共有'),xb('xHistory','対戦記録'))+boardList(v.board))
 }
 const xLink=(kind,id)=>shareURL+'#'+kind+'='+id;
@@ -1895,14 +1950,17 @@ Object.assign(xActions,{
  xDraftShare:()=>{xSharing={title:'デイリードラフト',record:draftX.played+'戦 '+draftX.score+'勝',list:draftX.line.map(i=>arenaCard(draftX.pool[i]))};xShare('current')},
  xDraftReset:()=>{draftX.line=[];draftMenu()},
  xDraftFight:async()=>{const m=await apiX('draftFight',{line:draftX.line,round:draftX.played});if(!m.result)bump('draft');watchX(m,'draft')},
- xWeek:p=>weekMenu(+p||0),xEnroll:async()=>{getPrize((await apiX('enroll',{ids:onlineIds()})).prize);return weekMenu()},
- xWeekAuto:()=>{data.team=uniqueAuthors(owned().filter(v=>xCertified([v])&&xWeek(v.day)===weekX.wk)).slice(0,4).map(cardId);save();return weekMenu()},
- xWeekFight:async()=>watchX(await apiX('weekFight',{target:weekX.other.player}),'week'),
+ xArena:()=>arenaPanel(),xWeek:p=>arenaPanel(true,+p||0),
+ xEnroll:async()=>{getPrize((await apiX('enroll',{ids:onlineIds()})).prize);return arenaPanel(true)},
+ xArenaAuto:p=>{if(autoTeam(5,true,arenaEligible(+p))){save();return +p?weekMenu():arenaPanel()}},
+ xWeekFight:()=>startRank(true,weekX.other.player),xRankFight:p=>startRank(false,p),
+ xArenaBuy:commitRank,xArenaResume:resumeRank,
+ xFriendly:async()=>{const m=await apiX('arena',{action:'friendly',target:$('#friendCode').value.trim().toLowerCase()});data.replay=m;save();launch(m.cards.map(arenaCard),{mode:'arena',seed:m.seed,delta:0})},
  xShareWeek:()=>{xSharing={title:'週間ガチャ大会',record:weekX.rank?weekX.rank+'位　'+weekX.score+' pt':'未参加',list:[]};xShare('current')},
  xFriends:friendMenu,xChallenge:async v=>{const {id}=await apiX('challenge',{ids:onlineIds(),fair:!!+v});data.lastInvite=id;save();friendMenu()},
  xVisit:()=>openXInvite(handleLink($('#xInvite').value,'challenge')),
  xAccept:async()=>{const m=await apiX('acceptFight',{id:inviteX,ids:onlineIds()});bump('friend');save();watchX(m,'friend')},
- xHistory:async()=>{const {rows}=await apiX('history');dialog('対戦記録',rows.map(v=>xRow(new Date(v.stamp).toLocaleDateString('ja-JP'),({friend:'友人',week:'週間',draft:'ドラフト'})[v.mode],xb('xPlay:'+v.id+':'+(v.mine?0:1),(v.result===2?'引分':v.result===Number(!v.mine)?'勝利':'敗北')+' ・ 再生'))).join('')||'<p>対戦記録はありません。</p>')},
+ xHistory:async()=>{const {rows}=await apiX('history');dialog('対戦記録',rows.map(v=>xRow(new Date(v.stamp).toLocaleDateString('ja-JP'),({arena:'通常',friend:'友人',week:'週間',draft:'ドラフト'})[v.mode],xb('xPlay:'+v.id+':'+(v.mine?0:1),(v.result===2?'引分':v.result===Number(!v.mine)?'勝利':'敗北')+' ・ 再生'))).join('')||'<p>対戦記録はありません。</p>')},
  xPlay:async (id,s)=>{const m=await apiX('replay',{id});watchX(m,m.mode,s.split(':')[2]==='1')},
  xCreateRoom:async()=>{const {id}=await apiX('createRoom',{name:$('#roomName').value});return roomMenu(id)},xVisitRoom:()=>roomMenu(handleLink($('#roomLink').value,'room')),xRoom:id=>roomMenu(id),
  xJoin:()=>roomMenu(roomX,'apply',$('#xMe').value),xLeave:()=>roomMenu(roomX,'leave'),xApprove:h=>roomMenu(roomX,'accept',h),xRemove:h=>roomMenu(roomX,'removeMember',h),

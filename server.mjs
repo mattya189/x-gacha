@@ -435,7 +435,7 @@ export default {async fetch(req,env,ctx){
  // Continue serving clients that still have the original rollout page open.
  if(url.pathname==='/api/story'&&req.method==='GET')return reply({count:2000,cast:JSON.parse(PAGE.split('const storyCast=')[1].split(';\nconst pool=')[0])});
  if(url.pathname==='/api/tower')return summitAPI(req,env.DB).catch(()=>reply(null,503));
- if(url.pathname==='/api/arena')return arenaAPI(req,env.DB).catch(()=>reply({error:'通信を確認して再試行してね'},503));
+ if(url.pathname==='/api/arena')return reply({error:'再読み込みしてXアリーナを開いてね。'},410);
  if(url.pathname==='/api/boss-posts'&&req.method==='GET')return bossPosts(url);
  if(req.method!=='GET')return new Response('',{status:405});
  if(url.pathname==='/api/recent'){

@@ -11,42 +11,101 @@ async function bossPosts(url){
  const bottom=feed.cursor?.bottom??feed.cursor;
  return reply({items:[...map.values()],cursor:typeof bottom==='string'&&bottom.length<=4096&&bottom!==cursor&&feed.results.length?bottom:''})
 }
-async function arenaAPI(req,db){
- if(req.method!=='POST'||!req.headers.get('content-type')?.includes('application/json'))return reply(null,405);
- const raw=await req.text();if(raw.length>20000)return reply(null,413);
- const {token,action,league,target,team}=JSON.parse(raw);
- if(!/^[a-f0-9]{48}$/.test(token)||![0,1].includes(league))return reply(null,400);
- const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token));
- const player=Array.from(new Uint8Array(hash).slice(0,6),n=>n.toString(16).padStart(2,'0')).join('');
- const now=Date.now(),season=Math.floor((now+9*3600000+3*86400000)/604800000);
- const sql=(q,...args)=>db.prepare(q).bind(...args);
- const find=(id,s=season)=>sql('SELECT * FROM arena WHERE season=? AND league=? AND player=?',s,league,id).first();
- if(action==='register'){
-  if(!Array.isArray(team)||team.length!==4)return reply(null,400);
-  const members=team.map(compactArena);
-  if(new Set(members.map(v=>v.handle.toLowerCase())).size!==4||league&&members.reduce((n,v)=>n+v.rarity+1,0)>12)return reply({error:'編成条件を確認してね'},400);
-  await sql('INSERT INTO arena(season,league,player,team) VALUES(?,?,?,?) ON CONFLICT(season,league,player) DO UPDATE SET team=excluded.team',season,league,player,JSON.stringify(members)).run();
-  await sql('DELETE FROM arena WHERE season < ?',season-1).run()
+// One unique row per (player, division, JST day, attack number). A conflicting
+// insert rolls back the entire D1 batch, including rating and wallet changes.
+const budgetSQL=column=>'('+[0,1,2,3].map(i=>"json_extract("+column+",'$["+i+"].rarity')").join('+')+' <= 8)';
+async function arenaGames({p,a,owner,now,day,wk,db,q,one,all,run,w,blocked,getTeam,claim,board,readBoard}){
+ const weekly=a!=='arena',mode=weekly?'week':'arena',player=owner.slice(0,12);
+ const action=weekly?({week:'list',weekFight:'match',enroll:'register'})[a]:p.action;
+ const past=weekly&&a==='week'?min(52,max(0,Math.floor(Number(p.past)||0))):0,epoch=wk-past;
+ const start=day*86400000-32400000;
+ const valid=cards=>cards.length===4&&arenaCost(cards)<=12&&visibleX(cards,blocked);
+ const ensure=cards=>requireX(valid(cards),'両チームとも公開中の4枚、合計コスト12以内で登録してね。',422);
+ const count=async()=> (await one('SELECT COUNT(*) n FROM xmatch WHERE mode=? AND guest=? AND stamp>=? AND stamp<?',mode,owner,start,start+86400000)).n;
+ const used=await count(),price=used<arenaFree?0:arenaPrice;
+ const quota={day,used,price,credit:w.coins};
+ const slotKey=(d,n)=>'xa-'+mode+'-'+owner+'-'+d+'-'+n;
+ const prior=async()=>{
+  const r=await one('SELECT payload FROM xmatch WHERE id=? AND guest=?',slotKey(p.day,p.slot),owner);
+  if(!r)return null;
+  const result=JSON.parse(r.payload);
+  requireX(result.op===p.op,'対戦数が変わりました。部門を開き直してね。',409);
+  requireX(visibleX(result.cards,blocked),'非表示のカードがあります',403);
+  return result
+ };
+ if(action==='match'){
+  requireX(xKey(p.op)&&Number.isSafeInteger(p.day)&&Number.isInteger(p.slot)&&p.slot>=1&&p.slot<=arenaFree+arenaExtras,'部門を開き直してね');
+  const done=await prior();if(done)return done;
+  requireX(p.day===day&&p.slot===used+1,'日付か残り回数が変わりました。部門を開き直してね。',409);
+  requireX(!price||p.buy===true,'追加戦には購入確認が必要です',402);
+  requireX(w.coins>=price,'サーバー登録済みのXコインが不足しています',402)
  }
- if(action==='remove')await sql('DELETE FROM arena WHERE player=? AND league=?',player,league).run();
- let me=await find(player);
- if(action==='match'||action==='friendly'){
-  if(!me||typeof target!=='string'||target===player)return reply({error:'先に防衛チームを登録してね'},400);
-  const enemy=await find(target);
-  if(!enemy)return reply({error:'相手が見つかりません'},404);
-  const seed=crypto.getRandomValues(new Uint32Array(1))[0],cards=JSON.parse(me.team).concat(JSON.parse(enemy.team));
-  const b=createBattle(cards.map(arenaCard),{seed});
-  while(b.result===null)advance(b);
-  const delta=action==='friendly'?0:Math.round(32*((b.result===0?1:b.result===1?0:.5)-1/(1+10**((enemy.rating-me.rating)/400))));
-  if(action==='match'){
-   const updated=await sql('UPDATE arena SET rating=MAX(0,rating+?), wins=wins+?, games=games+1,last=? WHERE season=? AND league=? AND player=? AND last<?',delta,Number(!b.result),now,season,league,player,now-20000).run();
-   if(!updated.meta.changes)return reply({error:'ランク戦は20秒おきに挑戦できます'},429)
+ async function finish(match,host,update){
+  const result={...match,price,op:p.op};
+  const batch=[q('INSERT INTO xmatch VALUES(?,?,?,?,?,?,?,?)',slotKey(day,used+1),mode,wk,host,owner,now,match.result,JSON.stringify(result))];
+  // xwallet.coins is NOT NULL. A simultaneous purchase cannot overdraw it.
+  if(price)batch.push(q('UPDATE xwallet SET rev=rev+1,coins=CASE WHEN coins>=? THEN coins-? END WHERE owner=?',price,price,owner));
+  batch.push(update);
+  try{await db.batch(batch)}catch(e){
+   const done=await prior();if(done)return done;
+   if(price&&(await one('SELECT coins FROM xwallet WHERE owner=?',owner)).coins<price)requireX(false,'Xコインが不足しています',402);
+   throw e
   }
-  return reply({cards,seed,delta,result:b.result})
+  return result
  }
- const board=await sql('SELECT player,rating,wins,games FROM arena WHERE season=? AND league=? ORDER BY rating DESC,wins DESC,player LIMIT 50',season,league).all();
- const prev=await find(player,season-1);
- return reply({player,season,board:board.results,me:me?{rating:me.rating,wins:me.wins,team:JSON.parse(me.team).map(u=>u.handle)}:null,reward:prev?.games?Math.max(5,Math.floor(prev.rating/100)):0})
+ if(weekly){
+  if(action==='register'){
+   const cards=await getTeam(p.ids,'week');ensure(cards);
+   await run("INSERT INTO xboard VALUES('week',?,?,0,0,?,?) ON CONFLICT(mode,epoch,owner) DO UPDATE SET squad=excluded.squad",wk,owner,JSON.stringify(cards),now);
+   return {prize:await claim('join'+wk,3)}
+  }
+  const me=await readBoard('week',epoch),own=me?JSON.parse(me.squad):[],ready=valid(own);
+  // Rotate through available opponents before rematching. Only attackers spend entries.
+  let rival;
+  if(!past&&ready&&used<arenaFree+arenaExtras){
+   const rivals=await all(`SELECT b.owner,b.squad,substr(b.owner,1,10) player FROM xboard b
+    LEFT JOIN (SELECT host,COUNT(*) n,MAX(stamp) last FROM xmatch WHERE guest=? AND mode='week' AND stamp>=? GROUP BY host) m ON b.owner=m.host
+    WHERE b.mode='week' AND b.epoch=? AND b.owner<>? AND ${budgetSQL('b.squad')}
+    AND NOT EXISTS(SELECT 1 FROM json_each(b.squad) j JOIN xhide x ON x.handle=lower(json_extract(j.value,'$.handle')))
+    ORDER BY coalesce(m.n,0),abs(b.score-?),m.last,b.stamp,b.owner LIMIT 1`,owner,start,wk,owner,me.score);
+   rival=rivals[0]
+  }
+  if(action==='list'){
+   const rank=me?(await one("SELECT 1+COUNT(*) AS n FROM xboard WHERE mode='week' AND epoch=? AND (score>? OR (score=? AND stamp<?))",epoch,me.score,me.score,me.stamp)).n:0;
+   const prize=me&&me.played&&past===1?await claim('rank'+epoch,rank<=3?30:rank<=10?15:5):null;
+   return {quota,epoch,wk,rank,prize,score:me?.score,ready,cost:arenaCost(own),team:own.map(v=>blocked.has(v.handle.toLowerCase())?'非表示':v.name),other:rival?{player:rival.player}:null,board:await board('week',epoch)}
+  }
+  ensure(own);requireX(rival&&rival.player===p.target,'対戦相手が変わりました。部門を開き直してね。',409);
+  const enemy=JSON.parse(rival.squad);ensure(enemy);
+  const match=duelX(own.concat(enemy),crypto.getRandomValues(new Uint32Array(1))[0]);
+  return finish(match,rival.owner,q("UPDATE xboard SET score=score+?,played=played+1,stamp=? WHERE epoch=? AND owner=? AND mode='week'",[3,0,1][match.result],now,wk,owner))
+ }
+ // Keep existing 12-cost records, falling back to the former open league.
+ const find=(id,s=wk)=>one('SELECT * FROM arena WHERE season=? AND player=? ORDER BY league DESC LIMIT 1',s,id);
+ let me=await find(player);
+ if(action==='register'){
+  const cards=await getTeam(p.ids);ensure(cards);
+  await run('INSERT INTO arena(season,league,player,team) VALUES(?,?,?,?) ON CONFLICT(season,league,player) DO UPDATE SET team=excluded.team',wk,me?.league??1,player,JSON.stringify(cards));
+  me=await find(player)
+ }
+ if(action==='remove'){await run('DELETE FROM arena WHERE player=?',player);me=null}
+ const own=me?JSON.parse(me.team):[];
+ if(action==='match'||action==='friendly'){
+  ensure(own);requireX(/^[a-f0-9]{12}$/.test(p.target)&&p.target!==player,'自分以外の友達コードを確認してね');
+  const enemy=await find(p.target);requireX(enemy,'相手が見つかりません',404);
+  const other=JSON.parse(enemy.team);ensure(other);
+  const match=duelX(own.concat(other),crypto.getRandomValues(new Uint32Array(1))[0]);
+  if(action==='friendly')return {...match,delta:0};
+  const delta=round(32*((match.result===0?1:match.result===1?0:.5)-1/(1+10**((enemy.rating-me.rating)/400))));
+  return finish({...match,delta},enemy.player,q('UPDATE arena SET rating=MAX(0,rating+?),wins=wins+?,games=games+1,last=? WHERE season=? AND league=? AND player=?',delta,Number(!match.result),now,wk,me.league,player))
+ }
+ requireX(['list','register','remove'].includes(action));
+ const rows=await all(`SELECT player,rating,wins,games FROM arena t WHERE season=? AND ${budgetSQL('team')}
+  AND NOT EXISTS (SELECT 1 FROM arena s WHERE s.player=t.player AND s.season=t.season AND s.league>t.league)
+  AND NOT EXISTS(SELECT 1 FROM json_each(t.team) j JOIN xhide x ON x.handle=lower(json_extract(j.value,'$.handle')))
+  ORDER BY rating DESC,wins DESC,player LIMIT 50`,wk);
+ const prev=await find(player,wk-1);
+ return {quota,season:wk,player,board:rows,me:me?{rating:me.rating,wins:me.wins,ready:valid(own),cost:arenaCost(own),team:own.map(u=>blocked.has(u.handle.toLowerCase())?'非表示':u.handle)}:null,reward:prev?.games?max(5,Math.floor(prev.rating/100)):0,claimLeague:prev?.league}
 }
 
 async function summitAPI(req,db){

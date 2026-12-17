@@ -53,8 +53,13 @@ for(const fair of [true,false]){
  const play=await ask('b','replay',{id:history.find(v=>v.mode==='friend'&&v.id===history.at(-1).id).id});assert.deepEqual(re,play);
  await ask('c','replay',{id:history[0].id},404);time++;
 }
+// Make these fixture grades deterministic for the cost cap.
+for(const cid of ids.concat(idsB))DB.prepare("UPDATE xcard SET stats=json_set(stats,'$.rolledGrade',2) WHERE cid=?").bind(cid).run();
 for(const [k,line] of [['a',ids],['b',idsB]])await ask(k,'enroll',{ids:line});
-const other=(await ask('a','week')).other.player;await ask('a','weekFight',{target:other});await ask('a','weekFight',{target:other},400);
+const other=(await ask('a','week')).other.player;const turn={day:(await ask('a','state')).day,slot:1,op:id(),target:other};
+const match1=await ask('a','weekFight',turn);
+assert.deepEqual(await ask('a','weekFight',turn),match1);
+await ask('a','weekFight',{...turn,op:id()},409);
 assert.equal((await ask('b','week')).board.length,2);
 const pool=(await ask('a','draft')).pool;assert.deepEqual(pool,(await ask('b','draft')).pool);
 for(let round=0;round<10;round++)await ask('a','draftFight',{round,line:[1,2,3,4]});

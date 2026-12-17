@@ -243,7 +243,27 @@ function profileSpeed(raw,days){
  for(const c of String(raw.xid||raw.handle||'').toLowerCase())hash=Math.imul(hash^c.charCodeAt(0),16777619);
  return 38+round(media+network)+(hash>>>0)%19
 }
+// A draw stores the grade once. Rehydration, training and replays never roll.
+const gradeWeights=[5000,2800,1400,600,170,30];
+function rollGrade(random=Math.random){
+ let ticket=Math.floor(random()*10000);
+ for(let i=0;i<gradeWeights.length;i++)if((ticket-=gradeWeights[i])<0)return i;
+ return 5
+}
+const validGrade=n=>Number.isInteger(n)&&n>=0&&n<grades.length;
+const legacyGrade=f=>[300,1000,5000,25000,100000].filter(n=>f>=n).length;
+const arenaCost=team=>team.reduce((n,v)=>n+(validGrade(v.rarity)?v.rarity+1:99),0);
+const arenaFree=20,arenaExtras=10,arenaPrice=1;
 function card(raw,day=Date.now(),override){
+ const v=baseCard(raw,day,override);
+ if(validGrade(raw.rolledGrade)){
+  v.rarity=raw.rolledGrade;
+  for(const k of ['hp','atk','def','int','spd','sup'])v[k]=round(v[k]*(100+5*v.rarity)/100);
+  v.crit+=v.rarity;v.res+=v.rarity
+ }
+ return v
+}
+function baseCard(raw,day,override){
  if(raw.partial)return quickCard(raw,day,override);
  const p=raw.posts??0,{f,b,m,er}=raw,days=max(0,Math.floor(day/86400000)-Math.floor(Date.parse(raw.joined)/86400000));
  const media=m??0,ratio=f/max(1,b),e=round((er??0)*100);
@@ -253,7 +273,7 @@ function card(raw,day=Date.now(),override){
  const learned=raw.drawIds;
  const skills=(learned?.[0]||cycles(seeds.slice(0,3))).map(i=>ability(i)),pass=override||(learned?.[1]||cycles(seeds.slice(3))).map(i=>ability(i,true));
  let val=k=>(pass.find(s=>s.k===k)?.val||0)/100;
- let log=v=>Math.log10(1+v),rarity=[300,1000,5000,25000,100000].filter(n=>f>=n).length;
+ let log=v=>Math.log10(1+v),rarity=raw.fixed?.rarity??(raw.cid&&!validGrade(raw.rolledGrade)?legacyGrade(f):0);
  const speed=raw.posts==null?(raw.profileSpeed??profileSpeed(raw,days)):36+32*log(p/max(1,days));
  const age=Number.isFinite(days)?min(5,Math.sqrt(days/365)):2.5;
  const engagement=er==null?0.6:min(1.5,log(max(0,er)));
@@ -962,11 +982,11 @@ function arenaCard(v){
  const clean=(n,lo,hi)=>Number.isFinite(n)?max(lo,min(hi,round(n))):lo;
  if(!v||typeof v.handle!=='string'||!/^\w{1,15}$/.test(v.handle)||!Array.isArray(v.moveset)||v.moveset.length!==6)throw Error('card');
  const c={handle:v.handle,name:String(v.name||v.handle).slice(0,70),avatar:/^https:\/\/pbs\.twimg\.com\/profile_images\/[\w.\/-]+$/.test(v.avatar)?v.avatar:'',f:clean(v.f,0,999999999),b:clean(v.b,0,999999999),posts:null,m:null,joined:'2020-01-01',day:0,ratio:0,days:0,seeds:[0,0,0,0,0,0],rental:true,arena:true,
- crit:clean(v.crit??7,3,15),sup:clean(v.sup??100,80,120),res:clean(v.res??10,4,19),hp:clean(v.hp,1,2300),atk:clean(v.atk,1,450),int:clean(v.int,1,600),spd:clean(v.spd,1,450),def:clean(v.def,1,500),
+ crit:clean(v.crit??7,3,20),sup:clean(v.sup??100,80,150),res:clean(v.res??10,4,24),hp:clean(v.hp,1,2300),atk:clean(v.atk,1,450),int:clean(v.int,1,600),spd:clean(v.spd,1,450),def:clean(v.def,1,500),
  priorities:[0,1,2].map(i=>clean(v.priorities?.[i]??2,0,3)),strategy:clean(v.strategy,0,7),timing:clean(v.timing,0,3),ultimate:clean(v.ultimate,0,7),
  rulesAI:Array.isArray(v.rulesAI)?v.rulesAI.slice(0,5).map(x=>[clean(x[0],0,9),clean(x[1],0,4)]):[]};
  if(rareId(v))c.unique=v.unique;
- c.rarity=[300,1000,5000,25000,100000].filter(n=>c.f>=n).length;
+ c.rarity=validGrade(v.rarity)?v.rarity:legacyGrade(c.f);
  c.moveset=v.moveset.map(([id,name])=>[clean(id,1,1500),String(name).slice(0,64)]);
  const moves=c.moveset.map(([id,name],i)=>{const a=ability(id,i%2===1);return {...a,standard:a.name,name:name||a.name}});
  c.skills=moves.filter((a,i)=>i%2===0);c.pass=moves.filter((a,i)=>i%2===1);

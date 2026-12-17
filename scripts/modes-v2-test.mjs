@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {DatabaseSync} from 'node:sqlite';
+
 const read=f=>fs.readFileSync(f,'utf8'),pool=JSON.parse(read('accounts.json'));
 const el={querySelector(){return el},addEventListener(){},open:true,showModal(){this.open=true},close(){this.open=false}};
 const app={},doc={querySelector:s=>s==='#app'?app:el,addEventListener(){}};
@@ -13,7 +13,7 @@ const mock=async path=>{
   const n=pages++;return Response.json({items:Array.from({length:100},(_,i)=>({id:String(100000000+n*100+i),title:'返信'+(n*100+i)})),cursor:'page'+(n+1)})
  }
 };
-const fn=Function('document','localStorage','pool','setTimeout','fetch',read('engine.js')+'\n'+read('ui.js')+'\n'+read('online.mjs')+'\nreturn {draw,data,act,card,advance,createBattle,makeBoss,ability,tierOf,draftNumbers,arenaAPI,arenaCard,packTeam,day:dateKey,b:()=>battle,rolesOf,sampleTexts,towerMenu};');
+const fn=Function('document','localStorage','pool','setTimeout','fetch',read('engine.js')+'\n'+read('ui.js')+'\n'+read('online.mjs')+'\nreturn {draw,data,act,card,advance,createBattle,makeBoss,ability,tierOf,draftNumbers,arenaCard,packTeam,day:dateKey,b:()=>battle,rolesOf,sampleTexts,towerMenu};');
 const g=fn(doc,{getItem:()=>null,setItem(){}},pool,(cb,ms)=>{if(ms===750)cb()},mock);
 const odds=Array(6).fill(0);
 for(let i=0;i<10000;i++)odds[g.tierOf(g.draftNumbers([i])[0])]++;
@@ -56,17 +56,6 @@ g.act('close');g.act('battle');await g.act('boss');
 assert.equal(g.data.dailyBoss.count,3000);assert.equal(pages,32);assert.equal(g.data.dailyBoss.titles.length,18);
 g.act('bossGo');assert.equal(g.b().us.length,5);g.act('skip');g.act('finish');
 await g.act('boss');assert.equal(pages,32);g.act('close');
-const sql=new DatabaseSync(':memory:');sql.exec(read('drizzle/0000_arena.sql'));
-const db={prepare(query){const s=sql.prepare(query);return {bind(...a){return {first:()=>s.get(...a),run:()=>({meta:s.run(...a)}),all:()=>({results:s.all(...a)})}}}}};
-const req=async(action,key='a',target='',team=g.packTeam(),league=0)=>{
- const res=await g.arenaAPI(new Request('https://test/api/arena',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:key.repeat(48),league,action,target,team})}),db);return res.json()
-};
-const me=await req('register'),other=await req('register','b');
-assert.notEqual(me.player,other.player);
-const game=await req('match','a',other.player);
-assert.equal(game.result,finish(g.createBattle(game.cards.map(g.arenaCard),{seed:game.seed})));
-assert.ok((await req('match','a',other.player)).error);
-assert.equal((await req('friendly','a',other.player)).delta,0);
-assert.equal((await req('list')).board.length,2);
-assert.equal((await req('remove')).me,null);
-console.log('Boss paging, tower, strategies, two-player league, replay, practice, cooldown and removal passed')
+// Server league tests now run against the complete Worker and D1 schema.
+await import('./arena-test.mjs')
+console.log('Boss paging, tower, strategies, X arena, replay, practice and removal passed')

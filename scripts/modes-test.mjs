@@ -32,7 +32,7 @@ for(const mode of [0,1,2,3,4,5]){
  const result=await (await api.fetch(new Request('https://test/api/recent?mode='+mode))).json();
  assert.ok(result.dynamic);assert.equal(requests.length,8);assert.equal(result.status,"empty");assert.ok(requests[0].includes('話題'));
 }
-const {card}=Function(read('engine.js')+';return {card}')(),base=JSON.parse(read('accounts.json'))[0];
+const {card}=Function(read('engine.js')+';return {card}')(),base={...JSON.parse(read('accounts.json'))[0],cid:'legacy'};
 for(const [i,f] of [0,300,1000,5000,25000,100000].entries()){
  assert.equal(card({...base,f}).rarity,i);
  if(i)assert.equal(card({...base,f:f-1}).rarity,i-1)

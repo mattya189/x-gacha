@@ -122,3 +122,50 @@ textarea.xInput,input.xInput,.xPanel select{width:100%;padding:12px;border-radiu
 .battle .fxHub .sub{padding-inline:7px;font-size:12px}
 @media(max-height:480px){.grid61{grid-template-columns:repeat(3,1fr);gap:5px}.grid61 small{display:none}.grid61 .sub{min-height:32px;padding:6px}.lead61{padding:5px}}
 .terms61{display:flex;flex-wrap:wrap;gap:4px;margin-block:6px}.terms61 details{font-size:12px;line-height:1.55;color:#cddcf3;background:#112a42;padding:4px 9px;border-radius:9px;margin:0}.terms61 summary{cursor:pointer;color:#9bdbff}rt{font-size:9px;color:#a6dfff}
+
+/* Draw booth */
+.booth{gap:13px;min-width:0}
+.booth .xLead h1{font-size:clamp(28px,3.35vw,48px);margin:0 0 8px}
+.drawPanel{border-radius:24px;border:1px solid #695094;background:linear-gradient(145deg,#31234d,#181327 72%);padding:16px;box-shadow:0 12px 38px #05020e55;min-width:0}
+.booth .xPick,.drawChoices button{width:100%;display:flex;align-items:center;gap:12px;text-align:left;white-space:normal}
+.booth .xPick{background:none;border:0;padding:0;min-height:48px}
+.booth .xPick svg,.drawChoices svg{width:42px;height:42px;flex:none;background:#b591ff24;color:#d9c4ff;border-radius:14px;padding:9px}
+.booth .xPick span,.drawChoices span{flex:1;min-width:0}
+.booth .xPick strong{font-size:20px;line-height:1.25}
+.booth .xPick small,.drawChoices small,.booth .xDest small{display:block;color:#c9bddc;font-size:13px;font-weight:500;margin-top:3px;overflow-wrap:anywhere}
+.booth .xPick b,.drawChoices em{font:700 13px system-ui;color:#eadfff;background:#b795ff25;padding:7px 11px;border-radius:10px;flex:none}
+.drawConfig{min-height:36px;color:#d7bdff;font-size:13px;padding:0 4px;margin-left:50px}
+.drawMeter{width:100%;display:grid;grid-template-columns:1fr auto;gap:7px;text-align:left;padding:12px 0 15px;border-top:1px solid #ffffff24;margin-top:6px;font-size:14px;color:#efeaff;font-variant-numeric:tabular-nums;border-radius:0}
+.drawMeter small{color:#87f5dc;align-self:center;font-size:13px}
+#ticketRail{grid-column:1/-1;display:flex;gap:4px}
+#ticketRail i{flex:1;height:7px;background:#524666;border-radius:3px}
+#ticketRail .filled{background:#77edcf;box-shadow:0 0 9px #69f8da35}
+.booth .xPull button{min-height:72px;border-radius:15px}
+.booth .xPull .ten{background:linear-gradient(115deg,#ffe9a4,#ffbd58);color:#371e04;border-color:#fff0ad;box-shadow:0 5px 22px #ffbd581f}
+.booth .xPull small{color:inherit}
+.booth .xDest{grid-template-columns:1.95fr 1fr}
+.booth .xDest button{flex-direction:row;align-items:center;min-height:65px;gap:8px;padding:9px;justify-content:center}
+.booth .xDest svg{margin:0;flex:none;width:19px;height:19px}
+.booth .xDest button:first-child{background:linear-gradient(105deg,#392155,#211b32);border-color:#66458a}
+.booth .xDest button:first-child svg{color:#ffda88}
+.booth .xUtil{justify-content:space-around}
+.drawTabs{display:flex;background:#110e1b;border-radius:14px;padding:4px;margin-bottom:13px}
+.drawTabs button{flex:1;min-height:43px;font-size:14px;color:#c5b9d9;border-radius:11px;padding:3px}
+.drawTabs [aria-pressed=true]{color:white;background:#604099}
+.drawChoices{display:grid;gap:8px}
+.drawChoices button{padding:12px;border-radius:15px;background:#282039;border:1px solid #463961;color:white;font-size:16px;min-height:67px}
+.drawChoices button.picked{background:#382658;border-color:#b798ff}
+.drawChoices button:hover,.booth .xDest button:hover{border-color:#dac2ff}
+@media(max-width:760px){
+ #app main.home{grid-template-rows:minmax(110px,1fr) auto;grid-template-columns:minmax(0,1fr);padding-inline:max(12px,var(--l))}
+ .booth{gap:8px;padding-bottom:6px}
+ .booth:before{padding-top:15px}
+ .drawPanel{padding:12px;border-radius:20px}
+ .booth .xPick strong{font-size:17px}
+ .booth .xPull button{min-height:61px}
+ .booth .xDest b{font-size:13px}
+ .booth .xDest button{min-height:56px;gap:5px;padding:6px}
+ .drawMeter{padding:9px 0 12px;margin-top:3px}
+ .drawConfig{min-height:32px}
+}
+@media(max-width:360px){.booth .xDest svg{display:none}.drawChoices button{gap:7px;padding:9px}.drawChoices em{padding:5px}}

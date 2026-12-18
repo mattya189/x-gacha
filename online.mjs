@@ -133,6 +133,7 @@ async function summitAPI(req,db){
   if(state.floor===n)return reply({foes:state.foes});
   const drawn=await drawTowerOpponents(state.recent);
   if(!drawn)return reply({empty:true},503);
+  for(const foe of drawn.foes)foe.tower64=true;
   const payload=JSON.stringify({...drawn,floor:n});
   if(old)await sql('UPDATE streak SET gifts=? WHERE player=? AND run=? AND wins=? AND gifts=?',payload,player,id,n-1,old.gifts).run();
   else await sql('INSERT OR IGNORE INTO streak(player,run,wins,gifts) VALUES(?,?,0,?)',player,id,payload).run();

@@ -748,6 +748,7 @@ function undoDrop(){
 }
 function info(u){
  if(!u)return;
+ if(screen==='fight'&&u.side===1)return dialog('敵の詳細','<div class="profile">'+avatar(u)+'<div><b>'+esc(u.name)+'</b><small> @'+esc(u.handle)+'</small></div></div>'+enemyStats64(u)+inspect61(u).replace('<details open>','<details>')+enemyMoves64(u)+'<details><summary>タイプと相性</summary>'+xCardPanel(u,false)+'</details>',true);
  const h=cardId(u);
  const entries=u.storyEnemy?[['技の基準','固定'],['速さ補正','ID別']]:u.partial?[['プロフィール','未取得'],['直近の投稿への反応',fmt(u.reacts)]]:[['フォロワー',fmt(u.f)],['フォロー',fmt(u.b)],['投稿数',u.posts==null?'未取得':fmt(u.posts)],['メディア',u.m==null?'未取得':fmt(u.m)],['推定反応率',u.er==null?'未取得':u.er+'%'],['FF比',fmt(+(u.ratio||0).toFixed(2))],['開設年月',u.joined?.slice(0,7)],['経過',fmt(u.days)+'日']];
  const mine=Object.hasOwn(data.box,h)&&!u.boss&&screen!=='fight'&&!u.rental;
@@ -1023,7 +1024,7 @@ function towerMenu(){
  const r=data.run,n=r?.floor||1,odds=floorOdds(n);
  if(r?.legacyUnsent)return dialog('旧ルールの連勝','<p>未送信の旧ルールの勝利は新しい塔で再検証できません。'+(n-1)+'連勝分のコインを受け取り、新しい挑戦を開始できます。</p>'+btn('bank','精算 ＋'+(n-1)+' X','action yellow'));
  dialog('連勝の塔','<div class="summit">自己最高 '+data.best+' 連勝<h2>第 '+n+' 階</h2>✦ '+(odds[0]*100).toFixed(2)+'%　∞ '+(odds[1]*100).toFixed(2)+'%</div>'+
- btn('climb',r?.pending?'中断した戦闘を再開':teamCards().length<4?'4人を編成する':'挑戦する','action yellow')+
+ towerHint64(n,r)+btn('climb',r?.pending?'中断した戦闘を再開':teamCards().length<4?'4人を編成する':'挑戦する','action yellow')+
  '<p>全階4対4。初めての'+(data.milestone+5)+'連勝で＋10 X。敗北・引き分け・精算で1勝につき1 X。</p>'+
  '<div class="row">'+btn('summit','全国順位','sub')+btn('xShare:tower','記録を共有','sub')+(r?btn('cash','精算 ＋'+(n-1)+' X','sub'):'')+'</div>'+
  '<details><summary>対戦相手の抽選</summary><p>毎階、最近の公開投稿を複数の言葉で検索。投稿者から無作為に4人を選びます。直近100人は同じ挑戦中に再登場しません。✦はかがやく個体、∞はエターナル個体の1人ごとの確率です。</p></details>')
@@ -1070,18 +1071,35 @@ const chapters=[
 ];
 const ticketNames=['特技交換券','パッシブ交換券'];
 function storyPrize(n){return {x:n%50===0?25:n%5===0?5:2,ticket:n%2?0:n%4?1:2}}
-function enemyRoster(foes){return foes.map((v,j)=>'<details><summary class="enemySummary">'+avatar(v)+(j<2?'前衛':'後衛')+'　'+esc(v.name)+'</summary><p>@'+esc(v.handle)+'</p><p>特技　'+esc(v.skills.map(a=>a.name).join(' / '))+'</p><p>パッシブ　'+esc(v.pass.map(a=>a.name).join(' / '))+'</p></details>').join('')}
+function enemyStats64(u){
+ return '<div class="metrics" style="grid-template-columns:repeat(4,minmax(0,1fr));row-gap:10px;padding:10px 0">'+
+ ['hp','atk','def','int','spd','crit','sup','res'].map((k,i)=>'<div>'+['HP','攻撃','防御','知力','速さ','会心','支援','抵抗'][i]+'<b>'+round(u[k])+(i===5||i===7?'%':'')+'</b></div>').join('')+'</div>'
+}
+function enemyMoves64(u){
+ return [u.skills,u.pass].map((list,p)=>'<h3>'+(p?'パッシブ':'特技')+'</h3>'+list.map((a,i)=>
+ '<details style="overflow-wrap:anywhere"><summary>'+(i+1)+'　'+reading61(a.name)+(p?'':'　<small>MP '+a.cost+' / CT '+a.ct+'</small>')+'</summary>'+
+ '<small>'+(a.exclusive?'専用 ':'')+'#'+a.id+'　'+(a.tags||[]).map(esc).join(' ・ ')+'</small><p>'+esc(a.desc)+'</p>'+terms61(a)+
+ (a.post&&/^\d{8,21}$/.test(a.post.id)?'<a href="https://x.com/i/status/'+a.post.id+'" target="_blank" rel="noopener noreferrer">'+esc(a.standard||'元の投稿')+' ↗</a>':'')+'</details>').join('')).join('')+
+ (u.special?'<details><summary>特殊個体　'+esc(u.special.name)+'</summary>'+rareBox(u)+'</details>':'')
+}
+function enemyRoster(foes){return foes.map((v,j)=>'<details><summary class="enemySummary">'+avatar(v)+(j<2?'前衛':'後衛')+'　'+esc(v.name)+'</summary>'+enemyStats64(v)+'<small>@'+esc(v.handle)+' ・ '+plans[v.strategy]+'</small>'+enemyMoves64(v)+'</details>').join('')}
+function towerHint64(n,r){
+ if(r?.pending&&!r.pending.foes[0].tower64)return '<p>中断した階は旧ルールで再開</p>'
+ const next=Math.ceil(n/5)*5,rule=floorRule64(next)
+ return '<div class="weakness"><b>'+(next===n?'この階':next+'階の予告')+' ・ '+gameRules[rule]+'</b><span>両チーム共通　'+({21:'開幕時に最大HPの20%の盾',19:'後衛の攻撃・知力＋30%',17:'状態異常の持続＋1行動',18:'前衛の攻撃・知力＋30%',7:'消費MP半減（端数切り上げ）',3:'遅いほど先に動ける',20:'回復量＋70%',33:'追撃に追加ダメージ'})[rule]+'</span></div>'
+}
 function storyMenu(stage){
  leaveResult();
  const n=max(1,min(stage||data.story+1,500,data.story+1)),i=Math.floor((n-1)/50),[title,line]=chapters[i],p=storyPrize(n),foes=storyTeam(storyCast,n);
  const start=Math.floor((n-1)/10)*10+1;
- dialog('ストーリー　'+data.story+' / 500','<div class="summit">第'+(i+1)+'章　'+title+'<h2>STAGE '+n+'</h2>'+plans[foes[0].strategy]+'</div>'+
+ const {rank,plan}=formation64(n);
+ dialog('ストーリー　'+data.story+' / 500','<div class="summit">第'+(i+1)+'章　'+title+'<h2>STAGE '+n+'</h2>'+(rank===3?'章決戦 ・ ':rank===2?'関門 ・ ':'')+plan[0]+'の陣 ×'+rank+'</div><p>'+plan[1]+'</p>'+
  '<p>'+(data.story===500&&n===500?'「おはよう、世界」——500通目の返信で、止まっていた時間が動き出した。':line)+'</p>'+
  '<div class="stages">'+Array.from({length:10},(_,k)=>btn('story:'+(start+k),start+k,start+k===n?'sel':start+k<=data.story?'won':'',start+k>data.story+1)).join('')+'</div>'+
  '<div class="row">'+btn('story:'+(start-10),'前の10','sub',start===1)+btn('story','最前線','sub')+btn('story:'+(start+10),'次の10','sub',start+10>min(500,data.story+1))+'</div>'+
  '<p>'+(n<=data.story?'クリア済み':'初回 ＋'+p.x+' Xコイン　'+(ticketNames[p.ticket-1]||''))+'</p>'+
  btn('episode:'+n,teamCards().length<4?'4人を編成する':'バトル開始','action yellow')+
- '<h3>敵の固定構成</h3><small>模擬戦で苦戦したチームほど後半に登場</small>'+enemyRoster(foes))
+ '<h3>敵の固定構成</h3><small>アイコンで能力を確認 ・ 技名で効果を開く</small>'+enemyRoster(foes))
 }
 function inventory(){
  dialog('アイテム一覧','<div class="summit">所持 Xコイン<h2>𝕏 '+data.coins+'</h2>追加ガチャ 1枚 1 X　・　ID指定 5 X</div>'+
@@ -1129,9 +1147,10 @@ function bossPanel(){
  if(!state||state.day!==dateKey())return;
  const b=makeBoss(state.person,state.id,state.titles);
  const skills=b.skills.concat(b.pass);
- dialog('今日のトレンドボス','<div class="bossFace">'+avatar(b)+'<div><small>本日のゲスト外見</small><b>'+esc(b.name)+'</b><small>@'+esc(b.handle)+'</small></div></div>'+
- '<p>'+esc(state.fallback?'ゲスト取得失敗 ・ 保存名簿で代替':state.topic?state.topic+' ／ '+gameRules[state.rule]:'通常ルール')+'</p><h3>'+b.boss.title+'　HP '+b.hp+'</h3><p>'+b.boss.threshold+'スタックで'+bossPowers[b.boss.power]+'発動。HP70%・35%で技が交代。初回撃破で欠片12個。</p>'+
- '<div class="weakness"><b>狙い　'+bossAim[b.boss.style]+'</b><span>'+mindsets[b.boss.style][1]+'</span><strong>対策　'+mindsets[b.boss.style][2]+'</strong><span>蓄積時　'+bossPowerText[b.boss.power]+'＋'+statusList[b.boss.form]+'</span></div>'+
+ const counters=b.boss.style===9?'全員の通常攻撃':teamCards().flatMap(v=>v.skills.filter((a,i)=>priority(v,i)&&counter64(b.boss.style,a)).map(a=>esc(v.name)+'「'+esc(a.name)+'」')).join('、')||'該当技なし';
+ dialog('今日のトレンドボス','<div class="bossFace">'+btn('bossInfo:0',avatar(b)+'<small>能力を見る</small>','sub')+'<div><small>本日のゲスト外見</small><b>'+esc(b.name)+'</b><small>@'+esc(b.handle)+'</small></div></div>'+
+ '<p>'+esc(state.fallback?'ゲスト取得失敗 ・ 保存名簿で代替':state.topic?state.topic+' ／ '+gameRules[state.rule]:'通常ルール')+'</p><h3>'+b.boss.title+'　HP '+b.hp+'</h3><p>'+b.boss.threshold+'スタックで予告、次の行動で'+bossPowers[b.boss.power]+'発動。予告中に対策成功で蓄積リセット・ゲージ−300。HP70%・35%で技が交代しゲージ＋180。初回撃破で欠片12個。</p>'+
+ '<div class="weakness"><b>狙い　'+bossAim[b.boss.style]+'</b><span>'+mindsets[b.boss.style][1]+'</span><strong>対策　'+mindsets[b.boss.style][2]+'</strong><span>編成中の対策候補　'+counters+'</span><span>蓄積時　'+bossPowerText[b.boss.power]+'＋'+statusList[b.boss.form]+'</span></div>'+
  '<div class="meter"><i style="width:'+min(100,state.count/30)+'%"></i></div><p id="bossCount">'+bossStatus(state)+'</p>'+
  '<div class="row">'+btn('bossGo',data.bossWin===dateKey()?'撃破済み・練習':'挑戦 ＋15 X','action yellow')+(!state.locked&&!state.end&&!sampling?btn('morePosts','抽出を再開','sub'):'')+btn('bossInfo:0','全形態の技','sub')+'</div>'+
  (!state.locked&&!state.end?'<small>先に挑戦すると、現在の候補で今日の技名が確定します。</small>':'')+
@@ -1342,8 +1361,7 @@ function extraAction(k,p){
  case 'morePosts':return sampleBoss();
  case 'bossInfo':{
   const s=data.dailyBoss,b=makeBoss(s.person,s.id,s.titles),n=Number(p)||0;
-  const moves=b.phases[n].skills.concat(b.phases[n].pass);
-  return dialog('ボスの技','<div class="row">'+['開幕','HP70%','HP35%'].map((t,i)=>btn('bossInfo:'+i,t,n===i?'action blue':'sub')).join('')+moves.map((a,i)=>'<div class="skill"><small>'+(i<3?'スキル':'パッシブ')+' ・ '+(a.exclusive?'専用':'通常')+'</small><b> '+esc(a.name)+'</b><span>'+esc(a.desc)+'</span>'+(a.post&&/^\d{8,21}$/.test(a.post.id)?'<a href="https://x.com/i/status/'+a.post.id+'" target="_blank" rel="noopener noreferrer">元の投稿</a>':'')+'</div>').join('')+btn('boss','ボスへ戻る','sub'))
+  return dialog('ボスの能力',enemyStats64(b)+'<div class="row">'+['開幕','HP70%','HP35%'].map((t,i)=>btn('bossInfo:'+i,t,n===i?'action blue':'sub')).join('')+'</div>'+enemyMoves64(b.phases[n])+btn('boss','ボスへ戻る','sub'))
  }
  case 'report':return report(battle);
  case 'rematch':return rematch();
@@ -1406,7 +1424,7 @@ function fighter(u){
  const e=battle.last,l=e?.hits[u.i]||[],isAct=e?.i===u.i;
  const from=100*(e?.priorLife?.[u.i]??u.life)/u.hp,to=100*u.life/u.hp;
  const label=l.find(x=>x[0]==='−')||l.find(x=>x[0]==='+')||l.find(x=>x[0]!=='◆');
- const flags=[u.special?.eternal?u.released?'∞ 解放済':'∞ '+u.charge+'/'+u.special.cap:'',...u.fx.map((n,i)=>n?statusList[i]:'').filter(Boolean),u.boss?'第'+(u.phase+1)+'形態　蓄積 '+u.stacks+'/'+u.boss.threshold:'',u.shield?'盾'+u.shield:'',u.guard?'防御':'',u.mute?'封印':'',u.burn?'火傷':'',u.weak?'防↓':'',u.buff?'攻↑':'',u.debuff?'攻↓':'',u.taunt?'挑発':''].filter(Boolean);
+ const flags=[u.special?.eternal?u.released?'∞ 解放済':'∞ '+u.charge+'/'+u.special.cap:'',...u.fx.map((n,i)=>n?statusList[i]:'').filter(Boolean),u.boss?'第'+(u.phase+1)+'形態　'+(u.stacks>=u.boss.threshold?'⚠ 次に大技 ':'蓄積 ')+u.stacks+'/'+u.boss.threshold:'',u.shield?'盾'+u.shield:'',u.guard?'防御':'',u.mute?'封印':'',u.burn?'火傷':'',u.weak?'防↓':'',u.buff?'攻↑':'',u.debuff?'攻↓':'',u.taunt?'挑発':''].filter(Boolean);
  return btn('inspect:'+u.i,avatar(u)+'<div class="meta"><b>'+esc(u.name)+'</b><div class="hp"><i style="width:'+to+'%;--prev:'+from+'%"></i></div><div class="gauge"><i style="width:'+u.gauge/10+'%"></i></div><small>'+(alive(u)?u.life+'　MP '+u.mp:'戦闘不能')+'</small></div>'+
  (flags.length&&alive(u)?'<span class="flags">'+flags.join(' ')+'</span>':'')+
  (label?'<strong class="hit '+(label.startsWith('+')?'heal':'')+'">'+esc(label)+'</strong>':''),

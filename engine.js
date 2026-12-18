@@ -555,7 +555,7 @@ function nextStep(b){
   (hits[v.i]??=[]).push(x)
  };
  for(const v of us)v.healFactor=b.opt.rule===0?0:max(.15,1-max(0,b.step-80)*.04);
- if(u.boss)switchPhase(u,b,mark);
+
  begin61(b,u,mark);startStatus(b,u,mark);
  u.guard=0;shorten(u);
  if(u.burn){const loss=min(30,u.life);u.life-=loss;us[u.burnSource].damage+=loss;mark(u,'−'+loss);u.burn--;revive(u,mark)}
@@ -571,6 +571,8 @@ function nextStep(b){
  end61(b,u,cmd,priorLife,mark);if(b.hasRare)triggerRare(b,u,cmd,mark,priorLife);
  finishStep(b,u,mark,priorLife);
  if(b.extended)specialStep(b,u,cmd,mark,priorLife);
+ const giant=us[4]
+ if(giant?.boss&&alive(giant)&&enemies(us,giant).length)switchPhase(giant,b,mark);
  for(const v of us){
   if(v.rule===16)unbind(v);if(!v.fx[39])v.cracks=0;
   if(v.rule===25&&b.step%6===0)v.buff=v.shield=0;
@@ -878,6 +880,7 @@ function equip(b){
   if(opt.rule===10)[v.atk,v.def]=[v.def,v.atk];
   v.life=v.hp;v.shield=min(v.hp,v.shield);
   if(aura(v,0)){v.atk+=round(aura(v,0)/3);v.def+=round(aura(v,0)/3)}
+  if(v.stage64&&v.storyEnemy&&v.side)deploy64(v);
   gauge(v,aura(v,1)*6);v.initial={spd:v.spd,atk:v.atk,def:v.def,int:v.int};
   if(!v.front)v.debuff=0;
   if(opt.rule===0)v.healFactor=0
@@ -896,11 +899,18 @@ const mindsets=[
  ['挑戦者','味方の攻撃力が上昇中なら蓄積＋1','通常攻撃で蓄積を1減らす','strong']
 ];
 const bossAim=['行動間近','瀕死','防壁最大','攻撃最大','知力最大','HP割合最大','最速','MP最大','後衛','攻撃最大'];
+function counter64(style,a,chain=1){
+ const check=[[22,24,26,37,50].includes(a.k)||a.type===6,a.tags?.includes('回復'),[7,41].includes(a.k),
+ a.k>=0&&!support(a)&&!wide(a),[18,42,45,52].includes(a.k),a.type===8&&chain>0,[14,25].includes(a.k),a.cost>=4,a.tags?.includes('防御'),a.k===-1];
+ const extra=[[8,26],[17,18],[],[],[14,17,18],[],[],[],[19],[]]
+ return !!check[style]||extra[style].includes(a.custom)
+}
 function senseBoss(b,u,cmd,mark){
  const v=b.us[4];if(!v?.boss||!v.life||u.side!==0||!cmd)return;
- const a=cmd.a,check=[[22,24,26,37,50].includes(a.k)||a.type===6,a.tags?.includes('回復'),[7,41].includes(a.k),
- a.k>=0&&!support(a)&&!wide(a),[18,42,45,52].includes(a.k),a.type===8&&b.chain>0,[14,25].includes(a.k),a.cost>=4,a.tags?.includes('防御'),a.k===-1];
- if(v.stacks&&check[v.boss.style]){v.stacks--;mark(v,'蓄積−1')}
+ if(v.stacks&&counter64(v.boss.style,cmd.a,b.chain)){
+  if(v.stacks>=v.boss.threshold){v.stacks=0;gauge(v,-300);mark(v,'◆大技阻止・ゲージ−300')}
+  else{v.stacks--;mark(v,'蓄積−1')}
+ }
 }
 function bossHabit(b,u){
  const targets=enemies(b.us,u),last=b.previous[0];
@@ -945,17 +955,17 @@ function makeBoss(raw,id,titles=[]){
     while(taken.has(pass[i].id))pass[i]=ability(pass[i].id%1500+1,true);
     taken.add(pass[i].id)
   }
-  pass[0]={...pass[0],exclusive:true,name:'専用・'+bossPowers[p],desc:b.threshold+'スタックで'+bossPowerText[p]+'＋'+statusList[f]+'付与。'+pass[0].desc};
+  pass[0]={...pass[0],exclusive:true,name:'専用・'+bossPowers[p],desc:b.threshold+'スタック到達後、次の行動で'+bossPowerText[p]+'＋'+statusList[f]+'付与。'+pass[0].desc};
   [...skills,...pass].forEach((a,i)=>{a.standard=a.name;const t=titles[phase*6+i];if(t){a.name=t.title;a.post=t}});
   phases.push({skills,pass})
  }
- return {...c,boss:b,phase:0,phases,...phases[0],hp:2180+s*85,atk:124+f*6,int:130+p*5,def:96+s*5,spd:158+s*7,ultimate:p%8,priorities:[3,3,2]}
+ return {...c,boss:b,phase:0,phases,...phases[0],hp:2520+s*74,atk:138+f*5,int:145+p*4,def:104+s*4,spd:168+s*6,crit:9,res:16,sup:100,unique:0,ultimate:p%8,priorities:[3,3,2]}
 }
 function switchPhase(u,b,mark){
- const next=u.life<=u.hp*.35?2:u.life<=u.hp*.7?1:0;
+ const next=min(u.phase+1,u.life<=u.hp*.35?2:u.life<=u.hp*.7?1:0);
  if(next<=u.phase)return;
  u.phase=next;Object.assign(u,u.phases[next]);u.pass=u.rule===6?[]:[...u.pass];u.off61=null;u.p61=Object.fromEntries(u.pass.filter(x=>x.custom).map(x=>[x.custom,true]));
- u.cd.fill(0);u.mp=8;u.stageMove=0;
+ u.cd.fill(0);u.mp=8;u.stageMove=0;gauge(u,180);
  b.cues?.push(['event',11,u.i,[u.i]]);b.flash='第'+(next+1)+'形態';mark(u,'◆'+b.flash);
  react(b.us,u,'open',null,mark)
 }
@@ -987,8 +997,11 @@ function resolveExclusive(b,u,a,v,mark){
 }
 function bossTurn(b,u,v,mark){
  const {power:p,form,threshold}=u.boss;
- u.stacks+=bossHabit(b,u)?2:1;
- if(u.stacks<threshold)return;
+ if(u.stacks<threshold){
+  u.stacks=min(threshold,u.stacks+(bossHabit(b,u)?2:1))
+  if(u.stacks===threshold){b.flash='次の行動で'+bossPowers[p];mark(u,'◆'+b.flash)}
+  return
+ }
  b.cues?.push(['event',12,u.i,[u.i]]);u.stacks=0;b.flash='専用・'+bossPowers[p];mark(u,'◆'+b.flash);
  const targets=enemies(b.us,u);
  applyState(u,v,form,mark);
@@ -1246,10 +1259,46 @@ function triggerRare(b,actor,cmd,mark,before){
  }
 }
 
+// Chapter formations preserve the six moves and the original cast.
+const formations64=[
+ ['先陣','前衛の初期ゲージ上昇。盾で初撃を受けよう。',1],
+ ['城壁','前衛に開幕の盾。後衛狙いか盾破壊が有効。',4],
+ ['追撃','後衛の攻撃上昇。低HPの味方を早めに回復。',3],
+ ['静寂','後衛の初期MP増加。封印やMP減少で妨害。',5],
+ ['再生','回復量上昇。回復阻害か集中攻撃で突破。',2],
+ ['雷光','後衛の初期ゲージ上昇。速さと行動遅延が鍵。',6],
+ ['魔陣','後衛の知力上昇。後衛への集中攻撃が有効。',1],
+ ['不屈','全員の抵抗上昇。異常に頼らず物理や追撃で削ろう。',3],
+ ['連環','全員の初期MP増加。防壁と浄化で開幕をしのごう。',6],
+ ['終極','前衛に盾、後衛の初期ゲージ上昇。後衛を先に止めよう。',5]
+]
+function formation64(n){
+ const index=Math.floor((n-1)/50),rank=n%50===0?3:n%10===0?2:1
+ return {index,rank,plan:formations64[index]}
+}
+function floorRule64(n){return n%5?undefined:[21,19,17,18,7,3,20,33][(n/5-1)%8]}
+function tactics64(v,plan){
+ const rules=[]
+ const prefer=(when,test)=>{const i=v.skills.findIndex(test);if(i>=0)rules.push([when,i])}
+ prefer(7,a=>a.to==='dead')
+ prefer(1,a=>a.tags.includes('回復')||[17,18,21].includes(a.custom))
+ prefer(4,a=>!support(a)&&!wide(a))
+ prefer(3,a=>a.type===8)
+ prefer(2,a=>wide(a)&&!support(a))
+ v.rulesAI=rules;v.strategy=plan
+}
+function deploy64(v){
+ const {index:i,rank:r}=formation64(v.stage64)
+ if(i===0&&v.front||[5,9].includes(i)&&!v.front)gauge(v,150*r)
+ if([1,9].includes(i)&&v.front)v.shield=min(v.hp,v.shield+round(v.hp*.10*r))
+ if(i===3&&!v.front||i===8)v.mp=min(8,v.mp+r)
+ if(i===4)v.boosts.heal=1+.20*r
+}
 // Fixed account snapshots keep the six natural move IDs stable across days.
 function encounter(roster,n,run=0,neutral=false){
  const rng=seeded(statMix(n^run)),out=[],list=[...roster];
- const scale=neutral?1:run?.54+n*.049+n*n*.00065:.62+.40*Math.sqrt(n/500)+n*.00086;
+ const revised=run&&roster[0].tower64
+ const scale=neutral?1:revised?.68+.027*min(n,15)+.015*max(0,n-15)+.08*Math.log1p(n/10):run?.54+n*.049+n*n*.00065:.68+.32*Math.sqrt(n/500)+n*.00088;
  for(let i=0;i<4;i++){
   const raw=run?list.splice(Math.floor(rng()*list.length),1)[0]:list[i],day=Date.UTC(2026,11,16);
   const {seeds}=card(raw,day);
@@ -1263,13 +1312,23 @@ function encounter(roster,n,run=0,neutral=false){
    // Spread initiative without requiring live profile metrics during a replay.
    v.spd=max(1,round(v.spd*(90+statMix(v.accountSeed)%21)/100))
   }
+  if(!neutral&&!run){
+   const {index,rank,plan}=formation64(n)
+   v.stage64=n
+   if(index===2&&i>=2)v.atk=round(v.atk*(1+.08*rank))
+   if(index===6&&i>=2)v.int=round(v.int*(1+.08*rank))
+   if(index===7)v.res+=9*rank
+   if(rank>1)v.hp=round(v.hp*(1+.04*(rank-1)))
+   tactics64(v,i<2?plan[2]:v.skills.some(a=>a.tags.includes('回復'))?2:v.strategy)
+  }
+  if(revised)tactics64(v,i<2?n%8:(n+3)%8)
   out.push(v)
  }
  return out
 }
 function floorOdds(n){return [.001+.39*(n-1)/(n+40),.0001+.195*(n-1)/(n+80)]}
 function floorMatch(roster,{id,n,team}){
- return {cards:team.map(v=>({...arenaCard(v),rental:false})).concat(encounter(roster,n,id)),opt:{mode:'tower',floor:n,seed:statMix(id+n*777)}}
+ return {cards:team.map(v=>({...arenaCard(v),rental:false})).concat(encounter(roster,n,id)),opt:{mode:'tower',floor:n,rule:roster[0].tower64?floorRule64(n):undefined,seed:statMix(id+n*777)}}
 }
 
 function checkCast(cast){

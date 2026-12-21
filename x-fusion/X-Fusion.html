@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>X配合｜FUSION LAB</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--cyan:#71f8ed;--violet:#c6a8ff;--dim:#afbacf;--line:#313951}
+body{margin:0;color:#f8faff;background:radial-gradient(ellipse at 80% 0,#241b42,transparent 50%),radial-gradient(ellipse at 0 35%,#0a343e,transparent 48%),#090d19;min-height:100svh;font:16px/1.55 system-ui,sans-serif}
+main{width:min(100%,560px);margin:auto;padding:18px 16px calc(36px + env(safe-area-inset-bottom))}
+header,.row,nav,.pair,summary,.identity{display:flex;align-items:center;gap:10px}
+header{justify-content:space-between;margin-bottom:18px}
+.logo{font-weight:950;letter-spacing:.1em;font-style:italic;font-size:19px}
+.logo b{color:var(--cyan);font-size:25px}
+small,.sub{font-size:13px;color:var(--dim);overflow-wrap:anywhere}
+h1,h2,p{margin:0}h1{font-size:24px;letter-spacing:.03em}h2{font-size:18px}
+button,a,select,input,textarea{font:inherit;color:inherit}
+button,select,input,textarea,.link{border:1px solid var(--line);border-radius:13px;background:#12182a;padding:11px;min-width:0;max-width:100%}
+button,.link,summary,select{cursor:pointer;min-height:46px;font-size:15px;font-weight:700;touch-action:manipulation}
+button:active,.link:active{transform:scale(.98)}
+:focus-visible{outline:3px solid #8afde0;outline-offset:2px}
+button:disabled{opacity:.58;cursor:wait}
+nav{background:#080d19;border-radius:15px;gap:0;padding:4px;margin:12px 0 8px}
+nav button{flex:1;border:none;background:none;color:var(--dim)}
+nav [aria-pressed=true]{background:#26304a;color:white}
+#hint{min-height:44px}
+.pair{position:relative;gap:12px;margin:13px 0}
+.parent{--c:var(--cyan);flex:1;min-width:0;text-align:center;background:linear-gradient(170deg,color-mix(in srgb,var(--c) 10%,#101528),#101529);border:1px solid color-mix(in srgb,var(--c) 40%,#101529);border-radius:20px;padding:13px 9px}
+.parent+.parent{--c:var(--violet)}
+.parent strong{display:block;color:var(--c);font-size:14px}
+.avatar{position:relative;display:grid;place-items:center;margin:14px auto 18px;border-radius:50%;width:76px;height:76px;background:#090e1c;border:2px solid var(--c);box-shadow:0 0 24px color-mix(in srgb,var(--c) 16%,transparent);color:var(--c);font:600 27px system-ui}
+.avatar img{width:100%;height:100%;border-radius:50%;object-fit:cover;position:absolute;inset:0}
+.avatar:after{content:'';position:absolute;inset:-7px;border:1px dashed var(--c);border-radius:50%;opacity:.55}
+.parent input{width:100%;padding:11px 5px;text-align:center;background:#090e1cb0}
+.cross{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);width:32px;height:32px;background:#101526;border:1px solid #505774;border-radius:50%;text-align:center;font:bold 22px/29px system-ui}
+.row>*{flex:1}
+select{width:100%}
+.primary{color:#081921;background:linear-gradient(100deg,#6cf7e0,#9ad5ff 65%,#cbadff);border:0;flex:1.3;font-size:17px;font-weight:900}
+#msg{color:#ffd4a7;font-size:14px;margin-top:8px}
+#result,details{background:#11172ae6;border:1px solid var(--line);border-radius:18px;padding:0 14px;margin-top:12px}
+#result{padding:18px 15px;text-align:center;border-color:#436670;--c:var(--cyan);animation:appear .34s ease-out}
+#result h2{font-size:21px;overflow-wrap:anywhere}
+#result .row,.actions{margin-top:12px;flex-wrap:wrap}
+#result .avatar{width:86px;height:86px}
+a{color:var(--cyan);text-decoration:none;overflow-wrap:anywhere}
+summary{justify-content:space-between;min-height:54px;list-style:none}
+summary::-webkit-details-marker{display:none}summary:after{content:'＋';color:var(--cyan)}details[open] summary:after{content:'−'}
+details[open]{padding-bottom:14px}details p{margin:6px 0 10px}
+textarea{width:100%;height:115px;resize:vertical;font:16px/1.5 monospace}
+input[type=file]{width:100%;margin-bottom:7px}
+label.check{display:block;margin:8px 0;font-size:14px}
+input[type=checkbox]{accent-color:var(--cyan);width:17px;height:17px;vertical-align:middle}
+#log button{width:100%;margin-top:6px;text-align:left;overflow-wrap:anywhere}
+#links{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+#links a{font-size:14px;flex:1;text-align:center}
+#source{color:var(--cyan);font-size:13px;word-break:break-all}
+footer{margin-top:16px;text-align:center}
+@keyframes appear{from{opacity:0;transform:translateY(9px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-width:365px){main{padding:12px 10px}button{padding:10px 7px;font-size:14px}.parent{padding:10px 6px}.avatar{width:60px;height:60px}.primary{font-size:16px}}
+</style>
+<main>
+<header><div class="logo"><b>✧</b> X FUSION</div><small id="count">記録 0 件</small></header>
+<h1>アカウント配合</h1>
+<nav><button id="dataTab" aria-pressed="true">データ配合</button><button id="liveTab" aria-pressed="false">Xで探す</button></nav>
+<p class="sub" id="hint"></p>
+<div class="pair">
+<div class="parent"><strong>親 A</strong><div class="avatar" id="faceA">A</div><input id="first" aria-label="親A" placeholder="@名前 / ID" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" list="options"></div>
+<div class="parent"><strong>親 B</strong><div class="avatar" id="faceB">B</div><input id="second" aria-label="親B" placeholder="@名前 / ID" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" list="options"></div>
+<span class="cross">×</span></div>
+<datalist id="options"></datalist>
+<div class="row"><select id="mode" aria-label="配合方法"></select><button class="primary" id="run">配合する</button></div>
+<div id="msg" role="status"></div>
+<section id="result" hidden aria-live="polite">
+<small id="via"></small><div class="avatar" id="faceC"></div><h2 id="name"></h2><a id="handle" target="_blank" rel="noopener noreferrer"></a><p id="number" class="sub"></p>
+<div class="row"><button id="next">次の親にする</button><button id="copy">レシピをコピー</button></div>
+</section>
+<details id="importBox" open><summary>公開データを読み込む</summary>
+<div id="source">未読み込み</div>
+<p class="sub">X API のユーザーJSON（id は文字列、protected は false）を3人分以上。ファイルまたは貼り付けで読み込めるよ。手入力は公開確認済みの「数字の固有ID,@ユーザー名」を1行に1人ずつ。</p>
+<input id="file" type="file" accept=".json,.csv,.txt" aria-label="公開データ">
+<textarea id="raw" spellcheck="false" aria-label="データ貼り付け" placeholder="固有ID,@ユーザー名&#10;または JSON"></textarea>
+<label class="check"><input type="checkbox" id="verified"> 手入力した人と名簿外の親は公開確認済み</label>
+<div class="row"><button id="load">読み込む</button><button id="export">JSON保存</button></div>
+<p class="sub" id="importMsg" role="status"></p>
+</details>
+<details id="assist"><summary>配合番号からXで候補を探す</summary>
+<p class="sub">親の数字IDを2つ入力すると検索語が決まるよ。リンク先で公開プロフィールを確かめ、使いたい人をデータに追加してね。Xの検索結果は時期によって変わるよ。</p>
+<div class="sub" id="target"></div><div id="links"></div>
+</details>
+<details><summary>配合履歴</summary><div id="log"></div></details>
+<details><summary>使い方とデータの扱い</summary>
+<p>データ配合では同じID集合・同じ親・同じ方法なら結果は共通。ファイルを入れ替えると結果も変わるよ。親は消費しないよ。</p>
+<p>「Xで探す」は接続版で使えるよ。2人の公開状態を確認し、配合番号に一致するIDを照会。該当者がいなければ、最大3語の検索で最初に有効候補が出たページから選ぶよ。全員の一覧取得や均等抽選はできないよ。</p>
+<p>確定後に非公開になった人は、接続版で再配合したときに表示を止めるよ。データ配合は読み込み時点の記録を使うよ。</p>
+<p>読み込んだ名簿はメモリ内だけ。最新30件のレシピはこのブラウザに記録。画像を有効にした場合はXの画像配信先に接続するよ。</p>
+<label class="check"><input id="images" type="checkbox"> データ配合でもXのアイコンを表示</label>
+<button id="clear">端末の履歴を消去</button></details>
+<footer class="sub">X FUSION · v1　非公式ゲーム</footer>
+</main>
+<script>
+function fusionEngine() {
+  const modes = ['通常','優性','劣性','共鳴','反転','交差','時空','突然変異']
+  const MAX = (1n << 64n) - 1n
+  function xid(value) {
+    if (typeof value !== 'string' || !/^[1-9]\d{0,19}$/.test(value) || BigInt(value)>MAX)
+      throw Error('固有IDは先頭が0でない、64ビット範囲内の数字を文字列で指定してね。')
+    return value
+  }
+  function input(value) {
+    const s=String(value??'').trim().replace(/^https?:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/([a-z0-9_]{1,20})\/?(?:[?#].*)?$/i,'@$1')
+    if (/^\d+$/.test(s)) return {id:xid(s)}
+    if(!/^@?[a-z0-9_]{1,20}$/i.test(s)) throw Error('親には @ユーザー名、プロフィールURL、数字の固有IDが使えるよ。')
+    return {handle:s.replace(/^@/,'').toLowerCase()}
+  }
+  function account(u) {
+    if (!u || u.protected!==false || u.suspended || u.deleted || u.withheld ||
+        !/^[A-Za-z0-9_]{1,20}$/.test(u.username||'') || typeof u.username!=='string') return null
+    try {
+      return {id:xid(u.id),username:u.username,name:String(u.name||u.username).slice(0,80),
+        protected:false,profile_image_url:/^https:\/\/pbs\.twimg\.com\/profile_images\/[a-z0-9_./-]+$/i.test(u.profile_image_url||'')?u.profile_image_url:''}
+    } catch { return null }
+  }
+  function clean(list) {
+    if(!Array.isArray(list)) throw Error('公開アカウントの配列を選んでね。')
+    const ids=new Map(), names=new Map(), blocked=new Set()
+    for(const raw of list) {
+      const u=account(raw)
+      if (!u) { if(typeof raw?.id==='string') blocked.add(raw.id); continue }
+      const h=u.username.toLowerCase(), prev=ids.get(u.id)
+      if ((prev && prev.username.toLowerCase()!==h) || (names.has(h)&&names.get(h)!==u.id))
+        throw Error('同じIDに複数の名前、または同じ名前に複数のIDがあるよ。最新データに揃えてね。')
+      ids.set(u.id,u); names.set(h,u.id)
+    }
+    return [...ids.values()].filter(u=>!blocked.has(u.id)).sort((a,b)=>cmp(BigInt(a.id),BigInt(b.id)))
+  }
+  const cmp=(a,b)=>a<b?-1:a>b?1:0
+  // Input keys use only ASCII. Fixed, non-security-related 64-bit ranking.
+  function rank(s) {
+    let x=14695981039346656037n
+    for(let i=0;i<s.length;i++) x=((x^BigInt(s.charCodeAt(i)))*1099511628211n)&MAX
+    x=((x^(x>>30n))*0xbf58476d1ce4e5b9n)&MAX
+    x=((x^(x>>27n))*0x94d049bb133111ebn)&MAX
+    return x^(x>>31n)
+  }
+  function root(n) {
+    let a=n,b=(n+1n)/2n
+    while(b<a){a=b;b=(n/b+b)/2n}
+    return a
+  }
+  function recipe(first,second,m=0) {
+    let a=BigInt(xid(first)),b=BigInt(xid(second))
+    if(a===b) throw Error('別々の親を2人選んでね。')
+    if(!Number.isInteger(m)||!modes[m]) throw Error('配合方法が不正だよ。')
+    if(a>b) [a,b]=[b,a]
+    const key=['v1',m,a,b].join('-'), seed=rank(key), mid=(a+b)/2n, mask=0x5555555555555555n
+    const n=[mid,(3n*a+b)/4n,(a+3n*b)/4n,root(a*b),MAX+1n-mid,
+      (a&mask)|(b&(MAX^mask)),(mid&~4194303n)|(seed&4194303n),seed][m] || 1n
+    const letters='abcdefghijklmnopqrstuvwxyz0123456789_'
+    let word='',x=rank(key+'-query')
+    for(let i=0;i<3;i++){word+=letters[Number(x%37n)];x/=37n}
+    const common=['空','月','花','音','写真','日常','猫','旅','ゲーム','art','music','game','sky','food','cafe','film','life','sun','love','photo','猫咪','하늘','música','星','viaje','seni','海','tech','sport','foto','blue','漫画']
+    return {key,parents:[String(a),String(b)],mode:m,target:String(n),
+      queries:[word,word.slice(0,2),common[Number(x%BigInt(common.length))]]}
+  }
+  function choose(r,list) {
+    let best=null,low=null
+    for(const u of clean(list)){
+      if(r.parents.includes(u.id)) continue
+      if(u.id===r.target) return u
+      const score=rank(r.key+'-'+r.target+'-'+u.id)
+      if(low===null||score<low){best=u;low=score}
+    }
+    return best
+  }
+  function find(list,s) {
+    const q=input(s)
+    return list.find(u=>q.id?u.id===q.id:u.username.toLowerCase()===q.handle)
+  }
+  function pack(list) {
+    const rows=clean(list)
+    if(rows.length<3) throw Error('有効な公開データが3人分必要だよ。IDは文字列、protected は false を指定してね。')
+    const version='D1-'+rank(rows.map(u=>u.id).join(',')).toString(16).padStart(16,'0')
+    const rejected=new Set(list.filter(u=>!account(u)&&typeof u?.id==='string').map(u=>u.id))
+    return {rows,version,rejected}
+  }
+  async function online({first,second,mode},api,db) {
+    const look=async raw=>{
+      const q=input(raw)
+      const u=account(await api.lookup(q))
+      if(!u || (q.id ? u.id!==q.id : u.username.toLowerCase()!==q.handle))
+        throw Error('アカウントの公開状態を確認できなかったよ。')
+      return u
+    }
+    input(first);input(second)
+    const [a,b]=await Promise.all([look(first),look(second)])
+    const r=recipe(a.id,b.id,mode)
+    let id=await db.get(r.key), via='確定済み', user
+    if (!id) {
+      if(!r.parents.includes(r.target)) user=choose(r,await api.exact(r.target))
+      if (user?.id!==r.target) user=null
+      via='ID一致'
+      if(!user){
+        for(const q of r.queries) {
+          user=choose(r,await api.search(q))
+          if(user){via='公開検索「'+q+'」';break}
+        }
+      }
+      if(!user) throw Error('公開候補が見つからなかったよ。未確定のまま、別の方法を試せるよ。')
+      id=await db.claim(r.key,user.id)
+      if(id!==user.id){user=null;via='確定済み'}
+    }
+    if(r.parents.includes(xid(id))) throw Error('配合記録が不正だよ。')
+    if(!user) user=await look(id)
+    return {a,b,r,user,via,version:'LIVE-v1'}
+  }
+  return {modes,account,clean,input,xid,recipe,choose,find,pack,online}
+}
+function parseData(raw,verified,engine) {
+  const s=raw.replace(/^\uFEFF/,'').trim()
+  if (!s) throw Error('データを貼り付けるか、ファイルを選んでね。')
+  let rows
+  if(/^[{\[]/.test(s)){
+    const data=JSON.parse(s)
+    rows=Array.isArray(data)?data:(data.data??data.includes?.users)
+    if(data.errors?.length) throw Error('取得エラーを含むJSONは使えないよ。')
+    if(!Array.isArray(rows) || rows.some(u=>typeof u?.id!=='string')) throw Error('IDを文字列として保存したユーザー配列が必要だよ。')
+  }else{
+    if(!verified) throw Error('手入力したアカウントの公開状態を確認してね。')
+    rows=s.split(/\r?\n/).filter(v=>v.trim()).map(line=>{
+      const m=line.trim().match(/^([1-9]\d{0,19})[,\s，]+@?([a-zA-Z0-9_]{1,20})$/)
+      if(!m)throw Error('1行に1人、数字の固有IDと @ユーザー名をカンマで区切ってね。')
+      return {id:engine.xid(m[1]),username:m[2],protected:false}
+    })
+  }
+  return {...engine.pack(rows),total:rows.length}
+}
+const E=fusionEngine(), $=id=>document.getElementById(id), fields=[$('first'),$('second')]
+let live=false,ready=false,busy=false,pack={rows:[],version:''},last=null,historyRows=[]
+const key='x-fusion.v1.local'
+try{const h=JSON.parse(localStorage.getItem(key)||'[]');if(Array.isArray(h))historyRows=h.filter(t=>t&&Array.isArray(t.parents)&&t.parents.length===2&&E.modes[t.mode]).slice(0,30)}catch{}
+const el=(name,txt)=>{const a=document.createElement(name);a.textContent=txt;return a}
+E.modes.forEach((m,i)=>$('mode').add(new Option(m+'配合',i)))
+function face(id,u){
+  const div=$(id)
+  div.textContent=u?u.username.slice(0,2).toUpperCase():id.slice(-1)
+  if((live||$('images').checked)&&u?.profile_image_url){
+    const im=new Image(); im.referrerPolicy='no-referrer'; im.alt='';im.onerror=()=>im.remove()
+    im.src=u.profile_image_url;div.append(im)
+  }
+}
+function fieldUser(f) {
+  if(!f.value.trim()) return
+  try{return E.find(pack.rows,f.value)}catch{}
+}
+function readParent(f,confirm){
+  const u=fieldUser(f)
+  if(u)return u
+  const q=E.input(f.value)
+  if(!q.id)throw Error('データにない親は数字の固有IDで入力してね。')
+  if(pack.rejected?.has(q.id))throw Error('除外されたIDは親に使えないよ。')
+  if(confirm&&!$('verified').checked){$('importBox').open=true;throw Error('名簿外の親の公開確認にチェックを入れてね。')}
+  return {id:q.id,username:''}
+}
+function update(){
+  last=null;$('result').hidden=true;$('msg').textContent=''
+  fields.forEach((f,i)=>face(i?'faceB':'faceA',live?null:fieldUser(f)))
+  $('links').replaceChildren()
+  try{
+    if(live&&fields.some(f=>!E.input(f.value).id))throw Error()
+    const [a,b]=fields.map(f=>readParent(f,false))
+    const r=E.recipe(a.id,b.id,+$('mode').value)
+    $('target').textContent='配合番号　'+r.target
+    for(const q of r.queries){
+      const link=el('a',q);link.href='https://x.com/search?f=user&q='+encodeURIComponent(q)
+      link.target='_blank';link.rel='noopener noreferrer';link.className='link';$('links').append(link)
+    }
+  }catch{$('target').textContent='親の固有IDを2つ入力してね。'}
+}
+function tab(online){
+  if(busy)return
+  live=online
+  $('liveTab').setAttribute('aria-pressed',String(live));$('dataTab').setAttribute('aria-pressed',String(!live))
+  $('hint').textContent=live?(ready?'X APIを使って公開アカウントを検索。取得には利用料がかかる場合があるよ。':'自動検索には接続版とX APIの設定が必要。手動なら数字IDを2つ入れて下の検索リンクを使ってね。'):'同じ公開データ・親・配合方法なら、順番を変えても同じ結果になるよ。'
+  $('importBox').hidden=live;$('assist').open=live&&!ready
+  $('run').textContent=live&&!ready?'検索語を出す':'配合する'
+  for(const f of fields)f.setAttribute('list',live?'':'options')
+  update()
+}
+function show(t){
+  last=t
+  face('faceA',t.a);face('faceB',t.b);face('faceC',t.user)
+  $('name').textContent=t.user.name
+  $('handle').textContent='@'+t.user.username+' ↗'
+  $('handle').href='https://x.com/i/user/'+t.user.id
+  $('number').textContent='ID '+t.user.id+'　·　'+E.modes[t.r.mode]+'配合'
+  $('via').textContent=t.via+'　/　'+t.version
+  $('result').hidden=false
+  const row={parents:t.r.parents,mode:t.r.mode,version:t.version,result:t.user.id}
+  historyRows=[row,...historyRows.filter(x=>JSON.stringify(x)!==JSON.stringify(row))].slice(0,30)
+  save(); $('result').scrollIntoView({block:'nearest'})
+}
+function save(){
+  try{localStorage.setItem(key,JSON.stringify(historyRows))}catch{$('msg').textContent='このブラウザでは履歴はページを閉じるまでだよ。'}
+  draw()
+}
+function draw(){
+  $('count').textContent='記録 '+historyRows.length+' 件';$('log').replaceChildren()
+  if(!historyRows.length)$('log').append(el('p','まだ配合履歴はないよ。'))
+  historyRows.forEach(h=>{
+    const b=el('button',E.modes[h.mode]+'｜'+h.parents.join(' × ')+'　結果 '+h.result+'　'+h.version)
+    b.onclick=()=>{if(busy)return;fields.forEach((f,i)=>f.value=h.parents[i]);$('mode').value=h.mode;tab(h.version==='LIVE-v1')
+      if(!live&&pack.version!==h.version)$('msg').textContent='当時とデータが違うよ。再現には '+h.version+' が必要だよ。'
+      window.scrollTo(0,0)}
+    $('log').append(b)
+  })
+}
+fields.forEach(f=>f.oninput=update);$('mode').onchange=update
+$('dataTab').onclick=()=>tab(false);$('liveTab').onclick=()=>tab(true)
+$('images').onchange=()=>{if(last){face('faceA',last.a);face('faceB',last.b);face('faceC',last.user)}else update()}
+$('clear').onclick=()=>{if(confirm('この端末の配合履歴をすべて消す？')){historyRows=[];save()}}
+$('file').onchange=async e=>{
+  try{const f=e.target.files[0];if(!f)return;if(f.size>50000000)throw Error('50MB以下のファイルを選んでね。')
+    $('raw').value=await f.text();$('importMsg').textContent='ファイルを選択したよ。「読み込む」で反映。'}
+  catch(err){$('importMsg').textContent=err.message}
+}
+$('load').onclick=()=>{
+  try{
+    pack=parseData($('raw').value,$('verified').checked,E)
+    $('source').textContent=pack.rows.length+'人　'+pack.version
+    $('options').replaceChildren(...pack.rows.slice(0,300).map(u=>new Option(u.name,'@'+u.username)))
+    fields.forEach((f,i)=>{if(!f.value.trim())f.value='@'+pack.rows[i].username})
+    $('importBox').open=false;$('importMsg').textContent='';update()
+    $('hint').textContent=pack.version+'　公開 '+pack.rows.length+'人 / 除外・重複 '+(pack.total-pack.rows.length)+'件'
+  }catch(err){$('importMsg').textContent=(err instanceof SyntaxError?'JSONの形式を確認してね。':err.message)+' 今のデータは変更していないよ。'}
+}
+$('export').onclick=()=>{
+  if(!pack.rows.length){$('importMsg').textContent='先にデータを読み込んでね。';return}
+  const a=el('a','');a.href=URL.createObjectURL(new Blob([JSON.stringify({data:pack.rows})],{type:'application/json'}));a.download='X-Fusion-'+pack.version+'.json'
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+}
+$('next').onclick=()=>{if(!last)return;fields[0].value=last.user.id;fields[1].value='';update();fields[1].focus()}
+$('copy').onclick=async()=>{
+  if(!last)return
+  const t=last,text=['X配合',t.version,E.modes[t.r.mode],t.r.parents.join(' × '),'→ '+t.user.id].join(' ')
+  try{await navigator.clipboard.writeText(text);$('msg').textContent='レシピをコピーしたよ。'}catch{prompt('レシピをコピー',text)}
+}
+$('run').onclick=async()=>{
+  if(busy)return
+  update()
+  if(live&&!ready){if(!$('links').children.length)$('msg').textContent='手動検索には別々の数字IDを2つ入れてね。';$('assist').open=true;$('assist').scrollIntoView({block:'nearest'});return}
+  busy=true
+  const lock=document.querySelectorAll('button,input,select,textarea');lock.forEach(e=>e.disabled=true)
+  $('run').textContent=live?'Xを照会中…':'配合中…'
+  try{
+    const mode=+$('mode').value
+    if(live){
+      const [first,second]=fields.map(x=>x.value.trim())
+      E.input(first);E.input(second)
+      const res=await fetch('/fusion',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({first,second,mode})})
+      const data=await res.json()
+      if(!res.ok||!data.user)throw Error(data.error||'結果が取得できなかったよ。')
+      show(data)
+    }else{
+      if(!pack.rows.length){$('importBox').open=true;throw Error('下の「公開データを読み込む」から3人以上を登録してね。')}
+      const [a,b]=fields.map(f=>readParent(f,true))
+      const r=E.recipe(a.id,b.id,mode),user=E.choose(r,pack.rows)
+      if(!user)throw Error('親以外の公開候補が必要だよ。')
+      show({a,b,r,user,via:'データ配合',version:pack.version})
+    }
+  }catch(err){$('msg').textContent=err.message}
+  finally{busy=false;lock.forEach(e=>e.disabled=false);$('run').textContent='配合する'}
+}
+tab(false);draw()
+if(location.origin==='http://127.0.0.1:8787')fetch('/status').then(r=>r.json()).then(x=>{ready=x.live===true;if(ready&&!fields.some(f=>f.value)&&!pack.rows.length)tab(true)}).catch(()=>{})
+</script></html>
